@@ -188,15 +188,36 @@
 
         <div class="panel-block deck-angle">
           <div class="block-label">
-            <span>FINE ANGLE · <strong id="teleSelected">Emitter</strong></span>
-            <span id="angleValue" class="mono-val">0.0°</span>
+            <span>MICROMETER · <strong id="teleSelected">Emitter</strong></span>
+            <span class="mic-readout-group">
+              <span id="micToleranceBadge" class="tol-badge">CAL</span>
+              <span id="angleValue" class="mono-val">0.0°</span>
+            </span>
           </div>
-          <div class="slider-row">
-            <button id="nudgeLeft" class="nudge-btn" type="button" title="Rotate CCW (Q)">−</button>
+
+          <div id="micrometerInstrument" class="micrometer" tabindex="0" role="slider" aria-label="Precision Micrometer" aria-valuemin="-180" aria-valuemax="180" aria-valuenow="0">
+            <div class="mic-anvil"></div>
+            <div class="mic-spindle-track">
+              <div id="micSpindle" class="mic-spindle"></div>
+            </div>
+            <div class="mic-sleeve">
+              <div class="mic-sleeve-line"></div>
+              <div class="mic-sleeve-ticks"></div>
+            </div>
+            <div id="micThimble" class="mic-thimble">
+              <div class="mic-knurl"></div>
+              <div id="micThimbleScale" class="mic-thimble-scale"></div>
+            </div>
+            <div class="mic-ratchet"></div>
+          </div>
+
+          <div class="slider-row" style="margin-top:2px;">
+            <button id="nudgeLeft" class="nudge-btn" type="button" title="Rotate CCW (Q / ←)">−</button>
             <input id="angleSlider" type="range" min="-180" max="180" step="0.5" value="0" />
-            <button id="nudgeRight" class="nudge-btn" type="button" title="Rotate CW (E)">+</button>
+            <button id="nudgeRight" class="nudge-btn" type="button" title="Rotate CW (E / →)">+</button>
           </div>
           <div class="deck-mini-stats">
+            <span>MIC <strong id="micMmValue">25.00 mm</strong></span>
             <span>SPD <strong id="teleSpeed">0 px/s</strong></span>
             <span>BNC <strong id="teleBounces">0</strong></span>
             <span>RUN <strong id="teleTime">0.00s</strong></span>

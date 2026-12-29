@@ -27,6 +27,11 @@
   const teleSelected = document.getElementById("teleSelected");
   const angleSlider = document.getElementById("angleSlider");
   const angleValue = document.getElementById("angleValue");
+  const micrometerInstrument = document.getElementById("micrometerInstrument");
+  const micSpindle = document.getElementById("micSpindle");
+  const micThimbleScale = document.getElementById("micThimbleScale");
+  const micMmValue = document.getElementById("micMmValue");
+  const micToleranceBadge = document.getElementById("micToleranceBadge");
   const nudgeLeft = document.getElementById("nudgeLeft");
   const nudgeRight = document.getElementById("nudgeRight");
   const fireBtn = document.getElementById("fireBtn");
@@ -148,6 +153,32 @@
     updateDecayMeter(state.currentIntegrity);
   }
 
+  function updateMicrometerUI(ang) {
+    if (!micSpindle) return;
+    const norm = (ang + 180) / 360; // 0..1
+    micSpindle.style.width = `${15 + norm * 80}%`;
+    micThimbleScale.style.backgroundPosition = `0 ${(ang * 1.4).toFixed(1)}px`;
+    const mmVal = 12.5 + norm * 25.0;
+    micMmValue.textContent = `${mmVal.toFixed(2)} mm`;
+    micrometerInstrument.setAttribute("aria-valuenow", `${ang}`);
+
+    if (micToleranceBadge && state) {
+      const lv = state.level;
+      const inBand =
+        state.currentIntegrity >= lv.targetMin && state.currentIntegrity <= lv.targetMax;
+      if (state.status === "win" || inBand) {
+        micToleranceBadge.textContent = "IN SPEC";
+        micToleranceBadge.className = "tol-badge ok";
+      } else if (state.status === "fail") {
+        micToleranceBadge.textContent = "OUT";
+        micToleranceBadge.className = "tol-badge warn";
+      } else {
+        micToleranceBadge.textContent = "CAL";
+        micToleranceBadge.className = "tol-badge";
+      }
+    }
+  }
+
   function syncAngleControl() {
     if (!selectedTarget) return;
     const ang = normalizeAngle(selectedTarget.ref.angle);
@@ -155,6 +186,7 @@
     angleValue.textContent = `${ang.toFixed(1)}°`;
     teleSelected.textContent =
       selectedTarget.kind === "emitter" ? "Emitter" : `Mirror ${selectedTarget.ref.id}`;
+    updateMicrometerUI(ang);
   }
 
   function normalizeAngle(deg) {
@@ -920,8 +952,53 @@
     if (!selectedTarget) return;
     selectedTarget.ref.angle = Number(angleSlider.value);
     angleValue.textContent = `${selectedTarget.ref.angle.toFixed(1)}°`;
+    updateMicrometerUI(selectedTarget.ref.angle);
     audio.playTick();
   });
+
+  // Phase 6: Micrometer horizontal pointer drag & wheel scrolling
+  if (micrometerInstrument) {
+    let micDragging = false;
+    let micStartX = 0;
+    let micStartAngle = 0;
+
+    micrometerInstrument.addEventListener("pointerdown", (e) => {
+      if (!selectedTarget) return;
+      audio.unlock();
+      micDragging = true;
+      micStartX = e.clientX;
+      micStartAngle = selectedTarget.ref.angle;
+      micrometerInstrument.setPointerCapture(e.pointerId);
+    });
+
+    micrometerInstrument.addEventListener("pointermove", (e) => {
+      if (!micDragging || !selectedTarget) return;
+      const dx = e.clientX - micStartX;
+      selectedTarget.ref.angle = normalizeAngle(micStartAngle + dx * 0.45);
+      syncAngleControl();
+      audio.playTick();
+    });
+
+    micrometerInstrument.addEventListener("pointerup", (e) => {
+      micDragging = false;
+      if (micrometerInstrument.hasPointerCapture(e.pointerId)) {
+        micrometerInstrument.releasePointerCapture(e.pointerId);
+      }
+    });
+
+    micrometerInstrument.addEventListener(
+      "wheel",
+      (e) => {
+        if (!selectedTarget) return;
+        e.preventDefault();
+        const delta = e.deltaY > 0 ? 0.5 : -0.5;
+        selectedTarget.ref.angle = normalizeAngle(selectedTarget.ref.angle + delta);
+        syncAngleControl();
+        audio.playTick();
+      },
+      { passive: false }
+    );
+  }
 
   nudgeLeft.addEventListener("click", () => {
     if (!selectedTarget) return;

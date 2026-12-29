@@ -290,6 +290,186 @@ body {
   gap: 8px;
 }
 
+/* Phase 6: Realistic Horizontal Metallic Micrometer Instrument */
+.mic-readout-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tol-badge {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 3px;
+  letter-spacing: 0.1em;
+  background: var(--cyan-soft);
+  color: var(--cyan);
+  border: 1px solid rgba(0, 229, 255, 0.45);
+}
+
+.tol-badge.ok {
+  background: var(--emerald-soft);
+  color: var(--emerald);
+  border-color: rgba(16, 232, 154, 0.55);
+}
+
+.tol-badge.warn {
+  background: var(--amber-soft);
+  color: var(--amber);
+  border-color: rgba(255, 176, 32, 0.55);
+}
+
+.micrometer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: #0a0e13;
+  border: 1px solid var(--line-bright);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.75);
+  cursor: ew-resize;
+  user-select: none;
+  touch-action: none;
+  overflow: hidden;
+}
+
+.micrometer:focus {
+  outline: none;
+  border-color: var(--cyan);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.75), 0 0 10px rgba(0, 229, 255, 0.25);
+}
+
+.mic-anvil {
+  width: 12px;
+  height: 28px;
+  border-radius: 3px 1px 1px 3px;
+  background: linear-gradient(180deg, #b8c4d1 0%, #5a6775 50%, #2a333d 100%);
+  border: 1px solid #8c9aab;
+  flex-shrink: 0;
+}
+
+.mic-spindle-track {
+  position: relative;
+  flex: 1;
+  height: 16px;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+}
+
+.mic-spindle {
+  height: 12px;
+  width: 50%;
+  background: linear-gradient(180deg, #eef4fa 0%, #98a8b8 45%, #3c4752 80%, #8696a6 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.6);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.7);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.mic-sleeve {
+  position: relative;
+  width: 92px;
+  height: 24px;
+  background: linear-gradient(180deg, #d7e0ea 0%, #8f9ead 52%, #4a5562 90%, #7d8c9c 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.7);
+  border-bottom: 1px solid #2b343e;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.mic-sleeve-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: #141a22;
+}
+
+.mic-sleeve-ticks {
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(20, 26, 34, 0.85) 0px,
+      rgba(20, 26, 34, 0.85) 1px,
+      transparent 1px,
+      transparent 6px
+    );
+  height: 9px;
+  top: 3px;
+}
+
+.mic-thimble {
+  position: relative;
+  width: 66px;
+  height: 34px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #cdd7e2 0%, #7c8b9b 48%, #313b46 85%, #6d7c8d 100%);
+  border: 1px solid #96a6b7;
+  box-shadow: -3px 0 8px rgba(0, 0, 0, 0.55);
+  flex-shrink: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.mic-thimble-scale {
+  width: 24px;
+  height: 100%;
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(15, 21, 28, 0.85) 0px,
+    rgba(15, 21, 28, 0.85) 1px,
+    transparent 1px,
+    transparent 5px
+  );
+  background-position: 0 0;
+  border-right: 1px solid rgba(15, 21, 28, 0.5);
+}
+
+.mic-knurl {
+  order: 2;
+  flex: 1;
+  background-image:
+    repeating-linear-gradient(
+      45deg,
+      rgba(0, 0, 0, 0.28) 0px,
+      rgba(0, 0, 0, 0.28) 2px,
+      transparent 2px,
+      transparent 4px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.16) 0px,
+      rgba(255, 255, 255, 0.16) 2px,
+      transparent 2px,
+      transparent 4px
+    );
+}
+
+.mic-ratchet {
+  width: 18px;
+  height: 20px;
+  border-radius: 0 4px 4px 0;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.35) 0px,
+      rgba(0, 0, 0, 0.35) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(180deg, #f5b942 0%, #b57718 55%, #5c3a08 100%);
+  border: 1px solid #d99b26;
+  border-left: none;
+  flex-shrink: 0;
+}
+
 .deck-mini-stats {
   display: flex;
   justify-content: space-between;
