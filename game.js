@@ -100,6 +100,7 @@
   let dragOffset = { x: 0, y: 0 };
   let lastFrameTime = performance.now();
   let lastTrace = [];
+  let sparks = [];
   let geigerAccum = 0;
 
   function cloneLevel(idx) {
@@ -348,7 +349,32 @@
     return { dist: Math.hypot(px - cx, py - cy), cx, cy };
   }
 
+  function spawnBurst(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 40 + Math.random() * 140;
+      sparks.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life: 0.45 + Math.random() * 0.25,
+        maxLife: 0.7,
+        color
+      });
+    }
+  }
+
   function stepPhysics(dt) {
+    // Update particle bursts even after run finishes
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const sp = sparks[i];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.life -= dt;
+      if (sp.life <= 0) sparks.splice(i, 1);
+    }
+
     if (state.status !== "running" || !state.particle) return;
     const p = state.particle;
     const lv = state.level;
@@ -412,6 +438,7 @@
           p.lastMirrorId = m.id;
           p.cooldown = 0.08;
           state.bounces += 1;
+          spawnBurst(p.x, p.y, "#00e5ff", 10);
           audio.playBounce(p.integrity);
           break;
         }
@@ -431,6 +458,7 @@
       const dDist = Math.hypot(p.x - lv.detector.x, p.y - lv.detector.y);
       if (dDist <= lv.detector.radius + p.radius * 0.5) {
         if (p.integrity >= lv.targetMin && p.integrity <= lv.targetMax) {
+          spawnBurst(lv.detector.x, lv.detector.y, "#10e89a", 24);
           clearedStages.add(stageIndex);
           bestResults[stageIndex] = p.integrity;
           updateMenuMeta();
@@ -666,6 +694,29 @@
       ctx.fillText(`BRIDGE EXT ${bridgeLen.toFixed(0)}px`, bx + 350, by + 3);
       ctx.restore();
     }
+
+    // Particle burst sparks (Phase 14)
+    for (const sp of sparks) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, sp.life / sp.maxLife);
+      ctx.fillStyle = sp.color;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Live emitter status label (Phase 14)
+    ctx.save();
+    ctx.font = "700 10px ui-monospace, Consolas, monospace";
+    const isActive = emitterIntensity >= 0.5;
+    ctx.fillStyle = isActive ? "#ffb020" : "#10e89a";
+    ctx.fillText(
+      isActive ? `EMITTER ACTIVE · ${(emitterIntensity * 100).toFixed(0)}%` : "EMITTER SAFE · OFF",
+      lv.emitter.x - 24,
+      lv.emitter.y + 38
+    );
+    ctx.restore();
 
     // Active metallic isotope marble
     if (state.particle) {
