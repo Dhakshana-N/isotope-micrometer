@@ -181,10 +181,18 @@
       status: "ready" // ready | running | win | fail
     };
     lastTrace = [];
+    sparks = [];
+    calLocked = false;
+    shieldDeployed = false;
+    emitterIntensity = 1.0;
+    paused = false;
+    if (pauseBtn) pauseBtn.textContent = "PAUSE";
+    if (shieldBtn) shieldBtn.classList.remove("active");
     selectedTarget = { kind: "emitter", ref: level.emitter };
     hideOverlay();
     syncStageUI();
     syncAngleControl();
+    syncBatteryUI();
     updateTelemetry(0);
   }
 
@@ -1537,22 +1545,37 @@
   });
 
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !menuModal.classList.contains("hidden")) {
-      closeMenuModal();
-      return;
+    if (e.key === "Escape") {
+      if (!menuModal.classList.contains("hidden")) {
+        if (paused) {
+          paused = false;
+          if (pauseBtn) pauseBtn.textContent = "PAUSE";
+        }
+        closeMenuModal();
+        return;
+      }
+      if (!appShell.classList.contains("hidden")) {
+        togglePause();
+        return;
+      }
     }
     if (appShell.classList.contains("hidden")) return;
+    if (e.key === "p" || e.key === "P") {
+      togglePause();
+      return;
+    }
+    if (paused) return;
     if (e.code === "Space") {
       e.preventDefault();
       fireIsotope();
     } else if (e.key === "r" || e.key === "R") {
       loadStage(stageIndex);
-    } else if ((e.key === "q" || e.key === "Q" || e.key === "ArrowLeft") && selectedTarget) {
-      selectedTarget.ref.angle = normalizeAngle(selectedTarget.ref.angle - 1);
+    } else if ((e.key === "q" || e.key === "Q" || e.key === "ArrowLeft") && selectedTarget && !calLocked) {
+      selectedTarget.ref.angle = normalizeAngle(selectedTarget.ref.angle - MODE_STEPS[calMode]);
       syncAngleControl();
       audio.playTick();
-    } else if ((e.key === "e" || e.key === "E" || e.key === "ArrowRight") && selectedTarget) {
-      selectedTarget.ref.angle = normalizeAngle(selectedTarget.ref.angle + 1);
+    } else if ((e.key === "e" || e.key === "E" || e.key === "ArrowRight") && selectedTarget && !calLocked) {
+      selectedTarget.ref.angle = normalizeAngle(selectedTarget.ref.angle + MODE_STEPS[calMode]);
       syncAngleControl();
       audio.playTick();
     }
