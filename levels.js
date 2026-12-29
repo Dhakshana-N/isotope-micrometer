@@ -2,6 +2,8 @@ const LEVELS = [
   {
     id: 1,
     code: "I",
+    moduleLabel: "MOD-01 // CALIBRATION",
+    difficulty: "STANDARD",
     name: "Level 1 · First Calibration",
     description:
       "Bounce the isotope off the deflector mirror so it enters the detector with 45%–75% remaining integrity.",
@@ -21,6 +23,8 @@ const LEVELS = [
   {
     id: 2,
     code: "II",
+    moduleLabel: "MOD-02 // THERMAL DRIFT",
+    difficulty: "ADVANCED",
     name: "Level 2 · Thermal Drift",
     description:
       "Route the isotope through the amber Moderator Field to slow its travel and age it into the 35%–60% decay window.",
@@ -53,6 +57,8 @@ const LEVELS = [
   {
     id: 3,
     code: "III",
+    moduleLabel: "MOD-03 // HARMONIC",
+    difficulty: "CRITICAL",
     name: "Level 3 · Critical Harmonic",
     description:
       "Bypass the lead shields and use the cyan Accelerator Gate to deliver the isotope inside the narrow 40%–58% window.",

@@ -990,6 +990,112 @@ body {
   border: 1px solid rgba(255, 176, 32, 0.45);
 }
 
+/* Experiment Cards Grid (Phase 4) */
+.menu-modal-card.wide {
+  width: min(860px, 100%);
+}
+
+.exp-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.exp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #161e29 0%, #0d1218 100%);
+  border: 1px solid var(--line-bright);
+  box-shadow: inset 0 1px 0 var(--metal-hi);
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.exp-card:hover:not(.locked) {
+  border-color: var(--cyan);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgba(0, 229, 255, 0.14);
+}
+
+.exp-card.cleared {
+  border-color: rgba(16, 232, 154, 0.55);
+}
+
+.exp-card.locked {
+  opacity: 0.55;
+  border-color: var(--line);
+}
+
+.exp-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.exp-module {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: var(--cyan);
+}
+
+.exp-diff {
+  font-family: var(--mono);
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--line-bright);
+  color: var(--amber);
+  letter-spacing: 0.08em;
+}
+
+.exp-card h3 {
+  font-size: 14.5px;
+  color: var(--text-main);
+  letter-spacing: 0.02em;
+}
+
+.exp-card p {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-dim);
+  flex: 1;
+}
+
+.exp-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+
+.exp-grade {
+  font-weight: 800;
+  color: var(--emerald);
+}
+
+.exp-card .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.stage-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (max-width: 780px) {
+  .exp-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 900px) {
   .menu-grid {
     grid-template-columns: 1fr;

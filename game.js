@@ -104,9 +104,27 @@
     updateTelemetry(0);
   }
 
+  function isStageUnlocked(idx) {
+    if (idx === 0) return true;
+    return clearedStages.has(idx - 1);
+  }
+
+  function computeGrade(arrival, minV, maxV) {
+    if (arrival === undefined) return "--";
+    const center = (minV + maxV) / 2;
+    const half = (maxV - minV) / 2 || 1;
+    const ratio = Math.abs(arrival - center) / half;
+    if (ratio <= 0.35) return "S";
+    if (ratio <= 0.7) return "A";
+    return "B";
+  }
+
   function syncStageUI() {
     const lv = state.level;
     stageBtns.forEach((btn, i) => {
+      const unlocked = isStageUnlocked(i);
+      btn.disabled = !unlocked;
+      btn.title = unlocked ? lv.name : `Complete Level ${i} to unlock`;
       btn.classList.toggle("active", i === stageIndex);
       btn.classList.toggle("cleared", clearedStages.has(i));
     });
@@ -870,7 +888,8 @@
   // Controls
   stageBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
-      loadStage(Number(btn.dataset.stage));
+      const idx = Number(btn.dataset.stage);
+      if (isStageUnlocked(idx)) loadStage(idx);
     });
   });
 
@@ -941,9 +960,10 @@
     resultsCountMeta.textContent = `${clearedStages.size}/${LEVELS.length}`;
   }
 
-  function openMenuModal(title, html) {
+  function openMenuModal(title, html, wide = false) {
     menuModalTitle.textContent = title;
     menuModalBody.innerHTML = html;
+    menuModal.querySelector(".menu-modal-card").classList.toggle("wide", wide);
     menuModal.classList.remove("hidden");
   }
 
@@ -960,16 +980,36 @@
   });
 
   menuLevelsBtn.addEventListener("click", () => {
-    const html = LEVELS.map((lv, i) => {
+    const cards = LEVELS.map((lv, i) => {
+      const unlocked = isStageUnlocked(i);
       const done = clearedStages.has(i);
-      return `<div class="modal-list-item">
-        <div><strong>${lv.name}</strong><small>Window ${Math.round(lv.targetMin * 100)}%–${Math.round(lv.targetMax * 100)}%</small></div>
-        <button class="btn btn-secondary" data-launch="${i}" type="button">${done ? "Replay" : "Play"}</button>
-      </div>`;
+      const grade = computeGrade(bestResults[i], lv.targetMin, lv.targetMax);
+      const badge = done
+        ? `<span class="badge-ok">COMPLETED</span>`
+        : unlocked
+        ? `<span class="badge-pending">READY</span>`
+        : `<span class="exp-diff">LOCKED</span>`;
+      const btnLabel = done ? "Replay Experiment" : unlocked ? "Launch Experiment" : "Locked";
+      return `<article class="exp-card ${done ? "cleared" : ""} ${unlocked ? "" : "locked"}">
+        <div class="exp-card-top">
+          <span class="exp-module">${lv.moduleLabel}</span>
+          <span class="exp-diff">${lv.difficulty}</span>
+        </div>
+        <h3>${lv.name}</h3>
+        <p>${lv.description}</p>
+        <div class="exp-meta-row">
+          <span>GRADE: <strong class="exp-grade">${grade}</strong></span>
+          ${badge}
+        </div>
+        <button class="btn ${unlocked ? "btn-primary" : "btn-secondary"}" data-launch="${i}" type="button" ${unlocked ? "" : "disabled"}>${btnLabel}</button>
+      </article>`;
     }).join("");
-    openMenuModal("Level Selection", html);
+    openMenuModal("Experiment Selection", `<div class="exp-cards">${cards}</div>`, true);
     menuModalBody.querySelectorAll("[data-launch]").forEach((btn) => {
-      btn.addEventListener("click", () => startGameAt(Number(btn.dataset.launch)));
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.launch);
+        if (isStageUnlocked(idx)) startGameAt(idx);
+      });
     });
   });
 
