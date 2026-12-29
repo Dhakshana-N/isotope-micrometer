@@ -1431,6 +1431,7 @@
   });
 
   menuResultsBtn.addEventListener("click", () => {
+    const masteryPct = Math.round((clearedStages.size / LEVELS.length) * 100);
     const stageRows = LEVELS.map((lv, i) => {
       const res = bestResults[i];
       const t = bestTimes[i];
@@ -1439,7 +1440,7 @@
         ? `<span class="badge-ok">${(res * 100).toFixed(1)}% · ${grade}${t !== undefined ? ` · ${t.toFixed(1)}s` : ""}</span>`
         : `<span class="badge-pending">PENDING</span>`;
       return `<div class="modal-list-item">
-        <div><strong>${lv.name}</strong><small>Target ${Math.round(lv.targetMin * 100)}%–${Math.round(lv.targetMax * 100)}%</small></div>
+        <div><strong>${lv.moduleLabel}</strong><small>${lv.name} · Target ${Math.round(lv.targetMin * 100)}%–${Math.round(lv.targetMax * 100)}%</small></div>
         ${badge}
       </div>`;
     }).join("");
@@ -1453,31 +1454,42 @@
     }).join("");
 
     openMenuModal(
-      "Results & Achievements",
-      `${stageRows}<div style="margin-top:8px;font-family:var(--mono);font-size:10px;letter-spacing:0.14em;color:var(--cyan);">ACHIEVEMENTS (${achievements.size}/4)</div>${achRows}`
+      "Campaign Results",
+      `<div class="modal-list-item"><div><strong>Campaign Mastery</strong><small>${clearedStages.size} of ${LEVELS.length} sectors calibrated</small></div><span class="badge-ok">${masteryPct}%</span></div>
+       <div style="margin-top:6px;font-family:var(--mono);font-size:10px;letter-spacing:0.14em;color:var(--cyan);">SECTOR RECORDS</div>${stageRows}
+       <div style="margin-top:8px;font-family:var(--mono);font-size:10px;letter-spacing:0.14em;color:var(--cyan);">ACHIEVEMENTS (${achievements.size}/4)</div>${achRows}`
     );
   });
 
   menuInstructionsBtn.addEventListener("click", () => {
     openMenuModal(
-      "Instructions",
-      `<p>Guide unstable isotopes from the <strong>Brass Emitter</strong> into the <strong>Detector Target</strong> while their decay integrity is inside the emerald precision band.</p>
-       <div class="modal-list-item"><div><strong>Move Mirrors</strong><small>Drag mirror body</small></div></div>
-       <div class="modal-list-item"><div><strong>Rotate Emitter / Mirrors</strong><small>Drag ring handle, scroll wheel, or Q / E</small></div></div>
-       <div class="modal-list-item"><div><strong>Fire / Reset</strong><small>Space to fire · R to reset stage</small></div></div>`
+      "Laboratory Operating Manual",
+      `<p>Follow the <strong>Precision Decay Protocol</strong> to guide unstable metallic isotope marbles from the emitter into the glowing containment chamber inside the emerald decay tolerance window.</p>
+       <div class="modal-list-item"><div><strong>1. Micrometer Calibration</strong><small>Drag spindle/thimble, scroll wheel, or use Q / E / Arrow keys in COARSE, FINE, or RATCHET mode.</small></div></div>
+       <div class="modal-list-item"><div><strong>2. Dual Battery Management</strong><small>Cell A powers mechanical locks &amp; lead shields. Cell B powers launches. Use A⇄B, RECHARGE, or RECOVER.</small></div></div>
+       <div class="modal-list-item"><div><strong>3. Radioactive Decay &amp; Safety</strong><small>Monitor the exponential ACTIVE/SAFE countdown timer and deploy SHIELD when required.</small></div></div>
+       <div class="modal-list-item"><div><strong>4. Launch &amp; Reset</strong><small>Press Space to fire · R to reset stage · P to pause.</small></div></div>`
     );
   });
 
   menuSettingsBtn.addEventListener("click", () => {
     openMenuModal(
-      "Settings",
+      "Laboratory Settings",
       `<div class="modal-list-item">
-        <div><strong>Web Audio SFX</strong><small>Ticks, pulse, bounces, Geiger clicks</small></div>
+        <div><strong>Sound Effects (SFX)</strong><small>Ticks, pulse, bounces, lock chimes &amp; alerts</small></div>
         <button id="modalAudioBtn" class="btn btn-secondary" type="button">${audio.enabled ? "ON" : "OFF"}</button>
       </div>
       <div class="modal-list-item">
-        <div><strong>Trajectory Preview</strong><small>Show dashed optical sightline</small></div>
+        <div><strong>Reactor Ambience Drone</strong><small>Subtle low-frequency laboratory hum</small></div>
+        <button id="modalAmbienceBtn" class="btn btn-secondary" type="button">${audio.droneOsc ? "ON" : "OFF"}</button>
+      </div>
+      <div class="modal-list-item">
+        <div><strong>Trajectory &amp; Attempt Trails</strong><small>Show dashed preview sightline on optical bench</small></div>
         <button id="modalPreviewBtn" class="btn btn-secondary" type="button">${previewEnabled ? "ON" : "OFF"}</button>
+      </div>
+      <div class="modal-list-item">
+        <div><strong>Reset Campaign Progress</strong><small>Clear saved stages, grades &amp; achievements</small></div>
+        <button id="modalResetProgressBtn" class="btn btn-ghost" type="button" style="border-color:var(--amber);color:var(--amber);">RESET</button>
       </div>`
     );
     document.getElementById("modalAudioBtn").addEventListener("click", (e) => {
@@ -1485,10 +1497,33 @@
       e.target.textContent = on ? "ON" : "OFF";
       audioIcon.textContent = on ? "SFX ON" : "SFX OFF";
       audioToggle.classList.toggle("muted", !on);
+      saveProgress();
+    });
+    document.getElementById("modalAmbienceBtn").addEventListener("click", (e) => {
+      if (audio.droneOsc) {
+        audio.stopDrone();
+        e.target.textContent = "OFF";
+      } else {
+        audio.unlock();
+        audio.startDrone();
+        e.target.textContent = "ON";
+      }
     });
     document.getElementById("modalPreviewBtn").addEventListener("click", (e) => {
       previewEnabled = !previewEnabled;
       e.target.textContent = previewEnabled ? "ON" : "OFF";
+      saveProgress();
+    });
+    document.getElementById("modalResetProgressBtn").addEventListener("click", () => {
+      clearedStages.clear();
+      bestResults = {};
+      bestTimes = {};
+      achievements.clear();
+      lastStageIndex = 0;
+      localStorage.removeItem(SAVE_KEY);
+      updateMenuMeta();
+      syncStageUI();
+      closeMenuModal();
     });
   });
 
@@ -1496,8 +1531,8 @@
     openMenuModal(
       "Credits",
       `<div class="modal-list-item"><div><strong>Isotope Micrometer</strong><small>The Precision Decay Protocol</small></div></div>
-       <div class="modal-list-item"><div><strong>Technology</strong><small>HTML · CSS · JavaScript Canvas · Web Audio</small></div></div>
-       <div class="modal-list-item"><div><strong>Design &amp; Engineering</strong><small>Phase 1–3 Prototype Build</small></div></div>`
+       <div class="modal-list-item"><div><strong>Core Stack</strong><small>HTML5 · CSS3 · JavaScript Canvas · Web Audio API</small></div></div>
+       <div class="modal-list-item"><div><strong>Build Status</strong><small>All 18 Phases Complete · Offline Ready</small></div></div>`
     );
   });
 
