@@ -80,11 +80,57 @@
   const menuModalBody = document.getElementById("menuModalBody");
   const menuModalClose = document.getElementById("menuModalClose");
 
+  const SAVE_KEY = "isotope_micrometer_save_v1";
   let stageIndex = 0;
   let lastStageIndex = 0;
   let clearedStages = new Set();
   let bestResults = {}; // stageIndex -> arrivalPct
+  let bestTimes = {}; // stageIndex -> seconds
+  let achievements = new Set();
   let previewEnabled = true;
+
+  const ACHIEVEMENT_DEFS = [
+    { id: "first_cal", title: "First Calibration", desc: "Complete Level 1 · Calibration Chamber" },
+    { id: "sub_mm", title: "Sub-Millimeter Precision", desc: "Achieve an S Grade on any stage" },
+    { id: "dual_lane", title: "Dual Lane Operation", desc: "Complete Level 2 · Dual Lane Containment" },
+    { id: "rad_survival", title: "Radiation Survival", desc: "Complete Level 3 · Half-Life Countdown" }
+  ];
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (Array.isArray(data.clearedStages)) clearedStages = new Set(data.clearedStages);
+      if (data.bestResults) bestResults = data.bestResults;
+      if (data.bestTimes) bestTimes = data.bestTimes;
+      if (Array.isArray(data.achievements)) achievements = new Set(data.achievements);
+      if (typeof data.previewEnabled === "boolean") previewEnabled = data.previewEnabled;
+      if (typeof data.audioEnabled === "boolean") {
+        audio.enabled = data.audioEnabled;
+        audioIcon.textContent = audio.enabled ? "SFX ON" : "SFX OFF";
+        audioToggle.classList.toggle("muted", !audio.enabled);
+      }
+    } catch (_) {}
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(
+        SAVE_KEY,
+        JSON.stringify({
+          clearedStages: Array.from(clearedStages),
+          bestResults,
+          bestTimes,
+          achievements: Array.from(achievements),
+          previewEnabled,
+          audioEnabled: audio.enabled
+        })
+      );
+    } catch (_) {}
+  }
+
+  loadProgress();
   let calMode = "fine"; // coarse | fine | ratchet
   let calLocked = false;
   let cellA = 100; // mechanical & lead shields
@@ -504,6 +550,15 @@
           spawnBurst(lv.detector.x, lv.detector.y, "#10e89a", 24);
           clearedStages.add(stageIndex);
           bestResults[stageIndex] = p.integrity;
+          if (bestTimes[stageIndex] === undefined || state.elapsed < bestTimes[stageIndex]) {
+            bestTimes[stageIndex] = state.elapsed;
+          }
+          const grade = computeGrade(p.integrity, lv.targetMin, lv.targetMax);
+          if (stageIndex === 0) achievements.add("first_cal");
+          if (stageIndex === 1) achievements.add("dual_lane");
+          if (stageIndex === 2) achievements.add("rad_survival");
+          if (grade === "S") achievements.add("sub_mm");
+          saveProgress();
           updateMenuMeta();
           syncStageUI();
           finishRun(
@@ -1376,17 +1431,31 @@
   });
 
   menuResultsBtn.addEventListener("click", () => {
-    const html = LEVELS.map((lv, i) => {
+    const stageRows = LEVELS.map((lv, i) => {
       const res = bestResults[i];
+      const t = bestTimes[i];
+      const grade = computeGrade(res, lv.targetMin, lv.targetMax);
       const badge = res !== undefined
-        ? `<span class="badge-ok">${(res * 100).toFixed(1)}% LOCK</span>`
+        ? `<span class="badge-ok">${(res * 100).toFixed(1)}% · ${grade}${t !== undefined ? ` · ${t.toFixed(1)}s` : ""}</span>`
         : `<span class="badge-pending">PENDING</span>`;
       return `<div class="modal-list-item">
         <div><strong>${lv.name}</strong><small>Target ${Math.round(lv.targetMin * 100)}%–${Math.round(lv.targetMax * 100)}%</small></div>
         ${badge}
       </div>`;
     }).join("");
-    openMenuModal("Calibration Results", html);
+
+    const achRows = ACHIEVEMENT_DEFS.map((a) => {
+      const ok = achievements.has(a.id);
+      return `<div class="modal-list-item">
+        <div><strong>${a.title}</strong><small>${a.desc}</small></div>
+        <span class="${ok ? "badge-ok" : "badge-pending"}">${ok ? "UNLOCKED" : "LOCKED"}</span>
+      </div>`;
+    }).join("");
+
+    openMenuModal(
+      "Results & Achievements",
+      `${stageRows}<div style="margin-top:8px;font-family:var(--mono);font-size:10px;letter-spacing:0.14em;color:var(--cyan);">ACHIEVEMENTS (${achievements.size}/4)</div>${achRows}`
+    );
   });
 
   menuInstructionsBtn.addEventListener("click", () => {
