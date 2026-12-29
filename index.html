@@ -102,6 +102,7 @@
       </nav>
 
       <div class="header-actions">
+        <button id="pauseBtn" class="icon-btn" type="button" title="Pause Simulation (P)">PAUSE</button>
         <button id="backToMenuBtn" class="icon-btn" type="button" title="Return to Main Menu">MENU</button>
         <button id="audioToggle" class="icon-btn" type="button" title="Toggle Web Audio" aria-label="Toggle Audio">
           <span id="audioIcon">SFX ON</span>
@@ -142,16 +143,16 @@
               <p id="overlayDesc">Isotope integrity arrived inside the micrometer tolerance band.</p>
               <div class="overlay-metrics">
                 <div class="metric">
-                  <span class="metric-label">ARRIVAL</span>
+                  <span class="metric-label">ACCURACY</span>
                   <span id="metricArrival" class="metric-val">--%</span>
                 </div>
                 <div class="metric">
-                  <span class="metric-label">TARGET</span>
+                  <span class="metric-label">EFFICIENCY</span>
                   <span id="metricTarget" class="metric-val">--%</span>
                 </div>
                 <div class="metric">
-                  <span class="metric-label">TIME</span>
-                  <span id="metricTime" class="metric-val">--s</span>
+                  <span class="metric-label">TIME / GRADE</span>
+                  <span id="metricTime" class="metric-val">--</span>
                 </div>
               </div>
               <div class="overlay-actions">

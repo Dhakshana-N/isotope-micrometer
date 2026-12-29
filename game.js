@@ -65,6 +65,7 @@
   const mainMenu = document.getElementById("mainMenu");
   const appShell = document.getElementById("appShell");
   const backToMenuBtn = document.getElementById("backToMenuBtn");
+  const pauseBtn = document.getElementById("pauseBtn");
   const menuStartBtn = document.getElementById("menuStartBtn");
   const menuContinueBtn = document.getElementById("menuContinueBtn");
   const continueHint = document.getElementById("continueHint");
@@ -89,6 +90,7 @@
   let cellA = 100; // mechanical & lead shields
   let cellB = 100; // marble acceleration
   let recharging = false;
+  let paused = false;
   let shieldDeployed = false;
   let emitterIntensity = 1.0; // exponential decay I(t) = e^(-λt)
   const EMITTER_LAMBDA = 0.046; // reaches 0.50 around ~15s
@@ -268,20 +270,61 @@
   }
 
   function showOverlay(win, badge, title, desc, arrivalPct) {
-    overlayBadge.textContent = badge;
+    const lv = state.level;
+    const isFinalVictory = win && stageIndex === LEVELS.length - 1;
+    overlayBadge.textContent = isFinalVictory ? "PROTOCOL COMPLETE" : badge;
     overlayBadge.classList.toggle("fail", !win);
-    overlayTitle.textContent = title;
+    overlayTitle.textContent = isFinalVictory ? "Final Victory · All Stages Cleared" : title;
     overlayDesc.textContent = desc;
+
+    const effPct = Math.round((cellA + cellB) / 2);
+    const grade = win ? computeGrade(arrivalPct, lv.targetMin, lv.targetMax) : "—";
+
     metricArrival.textContent =
       arrivalPct === null ? "LOST" : `${(arrivalPct * 100).toFixed(1)}%`;
-    metricTarget.textContent = `${Math.round(state.level.targetMin * 100)}–${Math.round(
-      state.level.targetMax * 100
-    )}%`;
-    metricTime.textContent = `${state.elapsed.toFixed(2)}s`;
+    metricTarget.textContent = `${effPct}%`;
+    metricTime.textContent = `${state.elapsed.toFixed(2)}s · ${grade}`;
 
     const hasNext = stageIndex < LEVELS.length - 1;
     overlayNextBtn.style.display = win && hasNext ? "inline-flex" : "none";
+    overlayNextBtn.textContent = "Next Stage";
     statusOverlay.classList.remove("hidden");
+  }
+
+  function togglePause() {
+    if (appShell.classList.contains("hidden")) return;
+    paused = !paused;
+    if (pauseBtn) pauseBtn.textContent = paused ? "RESUME" : "PAUSE";
+    if (paused) {
+      openMenuModal(
+        "Simulation Paused",
+        `<div class="modal-list-item"><div><strong>Current Stage</strong><small>${state.level.name}</small></div><span class="badge-pending">PAUSED</span></div>
+         <div class="btn-row" style="margin-top:6px;">
+           <button id="pauseResumeBtn" class="btn btn-primary" type="button">Resume</button>
+           <button id="pauseRestartBtn" class="btn btn-secondary" type="button">Restart Stage</button>
+         </div>
+         <button id="pauseLevelsBtn" class="btn btn-ghost" type="button">Level Selection</button>`
+      );
+      document.getElementById("pauseResumeBtn").addEventListener("click", () => {
+        paused = false;
+        if (pauseBtn) pauseBtn.textContent = "PAUSE";
+        closeMenuModal();
+      });
+      document.getElementById("pauseRestartBtn").addEventListener("click", () => {
+        paused = false;
+        if (pauseBtn) pauseBtn.textContent = "PAUSE";
+        closeMenuModal();
+        loadStage(stageIndex);
+      });
+      document.getElementById("pauseLevelsBtn").addEventListener("click", () => {
+        paused = false;
+        if (pauseBtn) pauseBtn.textContent = "PAUSE";
+        openMenu();
+        menuLevelsBtn.click();
+      });
+    } else {
+      closeMenuModal();
+    }
   }
 
   function syncBatteryUI() {
@@ -1290,6 +1333,7 @@
   }
 
   backToMenuBtn.addEventListener("click", openMenu);
+  if (pauseBtn) pauseBtn.addEventListener("click", togglePause);
   menuStartBtn.addEventListener("click", () => startGameAt(0));
   menuContinueBtn.addEventListener("click", () => startGameAt(lastStageIndex));
   menuModalClose.addEventListener("click", closeMenuModal);
@@ -1413,6 +1457,10 @@
   function loop(now) {
     const dt = Math.min(0.033, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
+    if (paused) {
+      requestAnimationFrame(loop);
+      return;
+    }
     if (recharging) {
       cellA = Math.min(100, cellA + 18 * dt);
       cellB = Math.min(100, cellB + 18 * dt);
