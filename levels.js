@@ -57,12 +57,12 @@ const LEVELS = [
   {
     id: 3,
     code: "III",
-    moduleLabel: "MOD-03 // HARMONIC",
+    moduleLabel: "MOD-03 // HALF-LIFE COUNTDOWN",
     difficulty: "CRITICAL",
-    name: "Level 3 · Critical Harmonic",
+    name: "Level 3 · Half-Life Countdown",
     description:
-      "Bypass the lead shields and use the cyan Accelerator Gate to deliver the isotope inside the narrow 40%–58% window.",
-    hint: "Combine both mirrors with the Accelerator Gate to arrive before over-decay",
+      "Calibrate Bridge A and Bridge B under an active radioactive decay cycle. Deploy lead shield protection (Cell A), use the inductive recharge ring, and deliver the marble inside the 40%–58% window before the countdown expires.",
+    hint: "Balance Cell A (SHIELD) & Cell B (launch) with RECHARGE while tracking the ACTIVE/SAFE decay cycle",
     decayRate: 0.27,
     launchSpeed: 320,
     targetMin: 0.40,
@@ -70,8 +70,8 @@ const LEVELS = [
     emitter: { x: 115, y: 455, angle: -42, movable: false },
     detector: { x: 830, y: 425, radius: 30 },
     mirrors: [
-      { id: "M1", x: 310, y: 135, length: 125, angle: 26, movable: true },
-      { id: "M2", x: 705, y: 155, length: 125, angle: 145, movable: true }
+      { id: "A", x: 310, y: 135, length: 125, angle: 26, movable: true },
+      { id: "B", x: 705, y: 155, length: 125, angle: 145, movable: true }
     ],
     fields: [
       {
