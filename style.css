@@ -216,18 +216,99 @@ body {
   border-color: var(--line);
 }
 
-/* Main Bench Layout */
+/* Main Bench Layout (Phase 5: Top Info Bar, Center Canvas, Bottom Controls) */
 .bench-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.top-info-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 316px;
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: 140px 165px minmax(0, 1fr) 130px;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(27, 35, 46, 0.96) 0%, rgba(15, 20, 27, 0.98) 100%);
+  border: 1px solid var(--line-bright);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.38), inset 0 1px 0 var(--metal-hi);
+}
+
+.info-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #0c1117;
+  border: 1px solid var(--line);
+}
+
+.info-label {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: var(--text-dim);
+  margin-bottom: 3px;
+}
+
+.info-val {
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+.info-val.amber {
+  color: var(--amber);
+}
+
+.info-val-desc {
+  font-size: 12px;
+  color: var(--text-main);
+  line-height: 1.35;
+}
+
+.info-timer {
+  text-align: right;
+}
+
+.control-deck {
+  display: grid;
+  grid-template-columns: 1.2fr 1.1fr 0.95fr;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.deck-meter,
+.deck-angle,
+.deck-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.deck-mini-stats {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+
+.deck-mini-stats strong {
+  color: var(--text-main);
 }
 
 .canvas-panel {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  max-width: 1060px;
+  width: 100%;
+  margin: 0 auto;
 }
 
 .canvas-frame {
@@ -1113,7 +1194,13 @@ body {
 }
 
 @media (max-width: 1020px) {
-  .bench-layout {
+  .top-info-bar {
+    grid-template-columns: 1fr 1fr;
+  }
+  .info-objective {
+    grid-column: 1 / -1;
+  }
+  .control-deck {
     grid-template-columns: 1fr;
   }
 }

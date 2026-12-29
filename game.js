@@ -21,6 +21,9 @@
   const teleSpeed = document.getElementById("teleSpeed");
   const teleBounces = document.getElementById("teleBounces");
   const teleTime = document.getElementById("teleTime");
+  const teleTemp = document.getElementById("teleTemp");
+  const teleExpansion = document.getElementById("teleExpansion");
+  const teleCountdown = document.getElementById("teleCountdown");
   const teleSelected = document.getElementById("teleSelected");
   const angleSlider = document.getElementById("angleSlider");
   const angleValue = document.getElementById("angleValue");
@@ -83,6 +86,8 @@
     };
   }
 
+  const STAGE_COUNTDOWN = 45.0;
+
   function loadStage(idx) {
     stageIndex = idx;
     lastStageIndex = idx;
@@ -93,6 +98,8 @@
       trail: [],
       elapsed: 0,
       bounces: 0,
+      countdown: STAGE_COUNTDOWN,
+      temperature: 293.0,
       currentIntegrity: 1,
       status: "ready" // ready | running | win | fail
     };
@@ -167,6 +174,14 @@
     teleSpeed.textContent = `${Math.round(speed)} px/s`;
     teleBounces.textContent = `${state.bounces}`;
     teleTime.textContent = `${state.elapsed.toFixed(2)}s`;
+    if (teleTemp) {
+      const expansion = (state.temperature - 293.0) * 0.42;
+      teleTemp.textContent = `${state.temperature.toFixed(1)} K`;
+      teleExpansion.textContent = `${expansion >= 0 ? "+" : ""}${expansion.toFixed(2)} μm`;
+    }
+    if (teleCountdown) {
+      teleCountdown.textContent = `${Math.max(0, state.countdown).toFixed(1)}s`;
+    }
   }
 
   function hideOverlay() {
@@ -246,6 +261,8 @@
     const lv = state.level;
 
     state.elapsed += dt;
+    state.countdown = Math.max(0, state.countdown - dt);
+    state.temperature = 293.0 + state.elapsed * 4.2 + state.bounces * 1.8;
     p.integrity = Math.max(0, p.integrity - lv.decayRate * dt);
     state.currentIntegrity = p.integrity;
     if (p.cooldown > 0) p.cooldown -= dt;
