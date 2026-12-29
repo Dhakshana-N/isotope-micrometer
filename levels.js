@@ -23,12 +23,12 @@ const LEVELS = [
   {
     id: 2,
     code: "II",
-    moduleLabel: "MOD-02 // THERMAL DRIFT",
+    moduleLabel: "MOD-02 // DUAL LANE CONTAINMENT",
     difficulty: "ADVANCED",
-    name: "Level 2 · Thermal Drift",
+    name: "Level 2 · Dual Lane Containment",
     description:
-      "Route the isotope through the amber Moderator Field to slow its travel and age it into the 35%–60% decay window.",
-    hint: "Slow the isotope inside the Moderator zone before reaching the green detector",
+      "Manage two independent horizontal lanes with Bridge A and Bridge B under thermal expansion drift and a live countdown timer to deliver both isotope marbles into the 35%–60% window.",
+    hint: "Select Bridge A or Bridge B to calibrate independently with the micrometer before launching through the thermal drift zone",
     decayRate: 0.22,
     launchSpeed: 340,
     targetMin: 0.35,
@@ -36,8 +36,8 @@ const LEVELS = [
     emitter: { x: 120, y: 150, angle: 22, movable: false },
     detector: { x: 820, y: 165, radius: 32 },
     mirrors: [
-      { id: "M1", x: 350, y: 390, length: 125, angle: -18, movable: true },
-      { id: "M2", x: 645, y: 390, length: 125, angle: 24, movable: true }
+      { id: "A", x: 350, y: 390, length: 125, angle: -18, movable: true },
+      { id: "B", x: 645, y: 390, length: 125, angle: 24, movable: true }
     ],
     fields: [
       {
