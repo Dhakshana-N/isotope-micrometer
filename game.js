@@ -40,8 +40,29 @@
   const overlayRetryBtn = document.getElementById("overlayRetryBtn");
   const overlayNextBtn = document.getElementById("overlayNextBtn");
 
+  // Main menu elements
+  const mainMenu = document.getElementById("mainMenu");
+  const appShell = document.getElementById("appShell");
+  const backToMenuBtn = document.getElementById("backToMenuBtn");
+  const menuStartBtn = document.getElementById("menuStartBtn");
+  const menuContinueBtn = document.getElementById("menuContinueBtn");
+  const continueHint = document.getElementById("continueHint");
+  const resultsCountMeta = document.getElementById("resultsCountMeta");
+  const menuLevelsBtn = document.getElementById("menuLevelsBtn");
+  const menuResultsBtn = document.getElementById("menuResultsBtn");
+  const menuInstructionsBtn = document.getElementById("menuInstructionsBtn");
+  const menuSettingsBtn = document.getElementById("menuSettingsBtn");
+  const menuCreditsBtn = document.getElementById("menuCreditsBtn");
+  const menuModal = document.getElementById("menuModal");
+  const menuModalTitle = document.getElementById("menuModalTitle");
+  const menuModalBody = document.getElementById("menuModalBody");
+  const menuModalClose = document.getElementById("menuModalClose");
+
   let stageIndex = 0;
+  let lastStageIndex = 0;
   let clearedStages = new Set();
+  let bestResults = {}; // stageIndex -> arrivalPct
+  let previewEnabled = true;
   let state = null;
   let selectedTarget = null; // { kind: 'emitter' | 'mirror', ref }
   let dragMode = null; // 'move' | 'rotate'
@@ -64,6 +85,7 @@
 
   function loadStage(idx) {
     stageIndex = idx;
+    lastStageIndex = idx;
     const level = cloneLevel(idx);
     state = {
       level,
@@ -275,6 +297,8 @@
       if (dDist <= lv.detector.radius + p.radius * 0.5) {
         if (p.integrity >= lv.targetMin && p.integrity <= lv.targetMax) {
           clearedStages.add(stageIndex);
+          bestResults[stageIndex] = p.integrity;
+          updateMenuMeta();
           syncStageUI();
           finishRun(
             "win",
@@ -445,7 +469,7 @@
     }
 
     // Preview sightline
-    if (state.status !== "running") {
+    if (previewEnabled && state.status !== "running") {
       const preview = computePreviewPath();
       ctx.save();
       ctx.beginPath();
@@ -897,7 +921,121 @@
     }
   });
 
+  function openMenu() {
+    updateMenuMeta();
+    mainMenu.classList.remove("hidden");
+    appShell.classList.add("hidden");
+  }
+
+  function startGameAt(idx) {
+    audio.unlock();
+    loadStage(idx);
+    mainMenu.classList.add("hidden");
+    appShell.classList.remove("hidden");
+    closeMenuModal();
+  }
+
+  function updateMenuMeta() {
+    const roman = ["I", "II", "III"];
+    continueHint.textContent = `Stage ${roman[lastStageIndex] || "I"}`;
+    resultsCountMeta.textContent = `${clearedStages.size}/${LEVELS.length}`;
+  }
+
+  function openMenuModal(title, html) {
+    menuModalTitle.textContent = title;
+    menuModalBody.innerHTML = html;
+    menuModal.classList.remove("hidden");
+  }
+
+  function closeMenuModal() {
+    menuModal.classList.add("hidden");
+  }
+
+  backToMenuBtn.addEventListener("click", openMenu);
+  menuStartBtn.addEventListener("click", () => startGameAt(0));
+  menuContinueBtn.addEventListener("click", () => startGameAt(lastStageIndex));
+  menuModalClose.addEventListener("click", closeMenuModal);
+  menuModal.addEventListener("click", (e) => {
+    if (e.target === menuModal) closeMenuModal();
+  });
+
+  menuLevelsBtn.addEventListener("click", () => {
+    const html = LEVELS.map((lv, i) => {
+      const done = clearedStages.has(i);
+      return `<div class="modal-list-item">
+        <div><strong>${lv.name}</strong><small>Window ${Math.round(lv.targetMin * 100)}%–${Math.round(lv.targetMax * 100)}%</small></div>
+        <button class="btn btn-secondary" data-launch="${i}" type="button">${done ? "Replay" : "Play"}</button>
+      </div>`;
+    }).join("");
+    openMenuModal("Level Selection", html);
+    menuModalBody.querySelectorAll("[data-launch]").forEach((btn) => {
+      btn.addEventListener("click", () => startGameAt(Number(btn.dataset.launch)));
+    });
+  });
+
+  menuResultsBtn.addEventListener("click", () => {
+    const html = LEVELS.map((lv, i) => {
+      const res = bestResults[i];
+      const badge = res !== undefined
+        ? `<span class="badge-ok">${(res * 100).toFixed(1)}% LOCK</span>`
+        : `<span class="badge-pending">PENDING</span>`;
+      return `<div class="modal-list-item">
+        <div><strong>${lv.name}</strong><small>Target ${Math.round(lv.targetMin * 100)}%–${Math.round(lv.targetMax * 100)}%</small></div>
+        ${badge}
+      </div>`;
+    }).join("");
+    openMenuModal("Calibration Results", html);
+  });
+
+  menuInstructionsBtn.addEventListener("click", () => {
+    openMenuModal(
+      "Instructions",
+      `<p>Guide unstable isotopes from the <strong>Brass Emitter</strong> into the <strong>Detector Target</strong> while their decay integrity is inside the emerald precision band.</p>
+       <div class="modal-list-item"><div><strong>Move Mirrors</strong><small>Drag mirror body</small></div></div>
+       <div class="modal-list-item"><div><strong>Rotate Emitter / Mirrors</strong><small>Drag ring handle, scroll wheel, or Q / E</small></div></div>
+       <div class="modal-list-item"><div><strong>Fire / Reset</strong><small>Space to fire · R to reset stage</small></div></div>`
+    );
+  });
+
+  menuSettingsBtn.addEventListener("click", () => {
+    openMenuModal(
+      "Settings",
+      `<div class="modal-list-item">
+        <div><strong>Web Audio SFX</strong><small>Ticks, pulse, bounces, Geiger clicks</small></div>
+        <button id="modalAudioBtn" class="btn btn-secondary" type="button">${audio.enabled ? "ON" : "OFF"}</button>
+      </div>
+      <div class="modal-list-item">
+        <div><strong>Trajectory Preview</strong><small>Show dashed optical sightline</small></div>
+        <button id="modalPreviewBtn" class="btn btn-secondary" type="button">${previewEnabled ? "ON" : "OFF"}</button>
+      </div>`
+    );
+    document.getElementById("modalAudioBtn").addEventListener("click", (e) => {
+      const on = audio.toggle();
+      e.target.textContent = on ? "ON" : "OFF";
+      audioIcon.textContent = on ? "SFX ON" : "SFX OFF";
+      audioToggle.classList.toggle("muted", !on);
+    });
+    document.getElementById("modalPreviewBtn").addEventListener("click", (e) => {
+      previewEnabled = !previewEnabled;
+      e.target.textContent = previewEnabled ? "ON" : "OFF";
+    });
+  });
+
+  menuCreditsBtn.addEventListener("click", () => {
+    openMenuModal(
+      "Credits",
+      `<div class="modal-list-item"><div><strong>Isotope Micrometer</strong><small>The Precision Decay Protocol</small></div></div>
+       <div class="modal-list-item"><div><strong>Technology</strong><small>HTML · CSS · JavaScript Canvas · Web Audio</small></div></div>
+       <div class="modal-list-item"><div><strong>Design &amp; Engineering</strong><small>Phase 1–3 Prototype Build</small></div></div>`
+    );
+  });
+
   window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !menuModal.classList.contains("hidden")) {
+      closeMenuModal();
+      return;
+    }
+    if (appShell.classList.contains("hidden")) return;
     if (e.code === "Space") {
       e.preventDefault();
       fireIsotope();

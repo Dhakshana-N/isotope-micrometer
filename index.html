@@ -7,7 +7,73 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <!-- Main Menu Screen -->
+  <section id="mainMenu" class="main-menu" aria-label="Main Menu">
+    <div class="menu-grid">
+      <div class="menu-left">
+        <div class="menu-eyebrow">OPTICAL BENCH // PRECISION PROTOCOL</div>
+        <h1 class="menu-title">ISOTOPE<br /><span>MICROMETER</span></h1>
+        <p class="menu-subtitle">The Precision Decay Protocol</p>
+
+        <nav class="menu-actions" aria-label="Primary menu actions">
+          <button id="menuStartBtn" class="menu-btn menu-btn-primary" type="button">
+            <span>Start Game</span>
+            <span class="menu-arrow">→</span>
+          </button>
+          <button id="menuContinueBtn" class="menu-btn" type="button">
+            <span>Continue</span>
+            <span id="continueHint" class="menu-meta">Stage I</span>
+          </button>
+          <button id="menuLevelsBtn" class="menu-btn" type="button">
+            <span>Level Selection</span>
+            <span class="menu-meta">3 Stages</span>
+          </button>
+          <button id="menuResultsBtn" class="menu-btn" type="button">
+            <span>Results</span>
+            <span id="resultsCountMeta" class="menu-meta">0/3</span>
+          </button>
+          <button id="menuInstructionsBtn" class="menu-btn" type="button">
+            <span>Instructions</span>
+          </button>
+          <button id="menuSettingsBtn" class="menu-btn" type="button">
+            <span>Settings</span>
+          </button>
+          <button id="menuCreditsBtn" class="menu-btn" type="button">
+            <span>Credits</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="menu-right" aria-hidden="true">
+        <div class="cyclotron">
+          <div class="cyc-ring cyc-r1"></div>
+          <div class="cyc-ring cyc-r2"></div>
+          <div class="cyc-ring cyc-r3"></div>
+          <div class="cyc-ring cyc-r4"></div>
+          <div class="cyc-orbit cyc-o1"><span class="cyc-dot dot-cyan"></span></div>
+          <div class="cyc-orbit cyc-o2"><span class="cyc-dot dot-amber"></span></div>
+          <div class="cyc-orbit cyc-o3"><span class="cyc-dot dot-emerald"></span></div>
+          <div class="cyc-core">
+            <span>ISO-μ</span>
+          </div>
+        </div>
+        <div class="cyc-caption">CYCLOTRON CALIBRATION RING · ACTIVE</div>
+      </div>
+    </div>
+
+    <!-- Menu Modal -->
+    <div id="menuModal" class="menu-modal hidden" role="dialog" aria-modal="true" aria-labelledby="menuModalTitle">
+      <div class="menu-modal-card">
+        <div class="menu-modal-head">
+          <h2 id="menuModalTitle">Modal</h2>
+          <button id="menuModalClose" class="icon-btn" type="button" aria-label="Close dialog">ESC</button>
+        </div>
+        <div id="menuModalBody" class="menu-modal-body"></div>
+      </div>
+    </div>
+  </section>
+
+  <div id="appShell" class="app-shell hidden">
     <header class="top-bar">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
@@ -36,6 +102,7 @@
       </nav>
 
       <div class="header-actions">
+        <button id="backToMenuBtn" class="icon-btn" type="button" title="Return to Main Menu">MENU</button>
         <button id="audioToggle" class="icon-btn" type="button" title="Toggle Web Audio" aria-label="Toggle Audio">
           <span id="audioIcon">SFX ON</span>
         </button>
