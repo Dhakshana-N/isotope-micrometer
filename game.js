@@ -31,7 +31,11 @@
   const micSpindle = document.getElementById("micSpindle");
   const micThimbleScale = document.getElementById("micThimbleScale");
   const micMmValue = document.getElementById("micMmValue");
+  const micErrValue = document.getElementById("micErrValue");
+  const micExpValue = document.getElementById("micExpValue");
   const micToleranceBadge = document.getElementById("micToleranceBadge");
+  const lockCalBtn = document.getElementById("lockCalBtn");
+  const modeBtns = Array.from(document.querySelectorAll(".mode-btn"));
   const nudgeLeft = document.getElementById("nudgeLeft");
   const nudgeRight = document.getElementById("nudgeRight");
   const fireBtn = document.getElementById("fireBtn");
@@ -71,6 +75,10 @@
   let clearedStages = new Set();
   let bestResults = {}; // stageIndex -> arrivalPct
   let previewEnabled = true;
+  let calMode = "fine"; // coarse | fine | ratchet
+  let calLocked = false;
+  const MODE_STEPS = { coarse: 2.0, fine: 0.5, ratchet: 0.1 };
+  const MODE_DRAG_SCALE = { coarse: 0.85, fine: 0.4, ratchet: 0.12 };
   let state = null;
   let selectedTarget = null; // { kind: 'emitter' | 'mirror', ref }
   let dragMode = null; // 'move' | 'rotate'
@@ -153,28 +161,51 @@
     updateDecayMeter(state.currentIntegrity);
   }
 
+  function getCalError(ang) {
+    if (!state || !selectedTarget) return 0;
+    const lv = state.level;
+    const targetRef = selectedTarget.kind === "emitter" ? lv.emitter.angle : lv.mirrors[0].angle;
+    return ang - targetRef;
+  }
+
   function updateMicrometerUI(ang) {
     if (!micSpindle) return;
     const norm = (ang + 180) / 360; // 0..1
     micSpindle.style.width = `${15 + norm * 80}%`;
     micThimbleScale.style.backgroundPosition = `0 ${(ang * 1.4).toFixed(1)}px`;
-    const mmVal = 12.5 + norm * 25.0;
+    const expansion = state ? (state.temperature - 293.0) * 0.42 : 0;
+    const mmVal = 12.5 + norm * 25.0 + expansion * 0.001;
     micMmValue.textContent = `${mmVal.toFixed(2)} mm`;
     micrometerInstrument.setAttribute("aria-valuenow", `${ang}`);
 
+    const errDeg = getCalError(ang);
+    if (micErrValue) {
+      micErrValue.textContent = `${errDeg >= 0 ? "+" : ""}${errDeg.toFixed(1)}°`;
+    }
+    if (micExpValue) {
+      micExpValue.textContent = `${expansion >= 0 ? "+" : ""}${expansion.toFixed(2)} μm`;
+    }
+
+    const inTolerance = Math.abs(errDeg) <= 12.0;
+    if (lockCalBtn) {
+      lockCalBtn.disabled = !inTolerance && !calLocked;
+      lockCalBtn.classList.toggle("locked", calLocked);
+      lockCalBtn.textContent = calLocked ? "LOCKED" : "LOCK";
+    }
+
     if (micToleranceBadge && state) {
-      const lv = state.level;
-      const inBand =
-        state.currentIntegrity >= lv.targetMin && state.currentIntegrity <= lv.targetMax;
-      if (state.status === "win" || inBand) {
+      if (calLocked || state.status === "win") {
+        micToleranceBadge.textContent = "LOCKED";
+        micToleranceBadge.className = "tol-badge ok";
+      } else if (inTolerance) {
         micToleranceBadge.textContent = "IN SPEC";
         micToleranceBadge.className = "tol-badge ok";
       } else if (state.status === "fail") {
         micToleranceBadge.textContent = "OUT";
         micToleranceBadge.className = "tol-badge warn";
       } else {
-        micToleranceBadge.textContent = "CAL";
-        micToleranceBadge.className = "tol-badge";
+        micToleranceBadge.textContent = "ERR";
+        micToleranceBadge.className = "tol-badge warn";
       }
     }
   }
@@ -570,6 +601,26 @@
     // Emitter
     drawEmitter(lv.emitter, selectedTarget && selectedTarget.kind === "emitter");
 
+    // Draw live calibration bridge extension at bottom of bench (Phase 7)
+    if (selectedTarget) {
+      const norm = (selectedTarget.ref.angle + 180) / 360;
+      const bridgeLen = 80 + norm * 260;
+      const bx = 60;
+      const by = H - 30;
+      ctx.save();
+      ctx.fillStyle = "rgba(18, 25, 34, 0.9)";
+      ctx.strokeStyle = "#3a4a5e";
+      ctx.lineWidth = 1;
+      ctx.fillRect(bx, by - 5, 340, 10);
+      ctx.strokeRect(bx, by - 5, 340, 10);
+      ctx.fillStyle = calLocked ? "#10e89a" : "#00e5ff";
+      ctx.fillRect(bx + 2, by - 3, bridgeLen - 4, 6);
+      ctx.font = "700 9px ui-monospace, Consolas, monospace";
+      ctx.fillStyle = "#8b9bb0";
+      ctx.fillText(`BRIDGE EXT ${bridgeLen.toFixed(0)}px`, bx + 350, by + 3);
+      ctx.restore();
+    }
+
     // Active particle
     if (state.particle) {
       const p = state.particle;
@@ -956,6 +1007,29 @@
     audio.playTick();
   });
 
+  // Phase 7: Mode switching & tolerance-gated locking
+  modeBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      calMode = btn.dataset.mode;
+      modeBtns.forEach((b) => b.classList.toggle("active", b === btn));
+      audio.playTick();
+    });
+  });
+
+  if (lockCalBtn) {
+    lockCalBtn.addEventListener("click", () => {
+      if (!selectedTarget) return;
+      const err = Math.abs(getCalError(selectedTarget.ref.angle));
+      if (!calLocked && err > 12.0) {
+        audio.playFail();
+        return;
+      }
+      calLocked = !calLocked;
+      syncAngleControl();
+      audio.playTick();
+    });
+  }
+
   // Phase 6: Micrometer horizontal pointer drag & wheel scrolling
   if (micrometerInstrument) {
     let micDragging = false;
@@ -963,7 +1037,7 @@
     let micStartAngle = 0;
 
     micrometerInstrument.addEventListener("pointerdown", (e) => {
-      if (!selectedTarget) return;
+      if (!selectedTarget || calLocked) return;
       audio.unlock();
       micDragging = true;
       micStartX = e.clientX;
@@ -972,9 +1046,11 @@
     });
 
     micrometerInstrument.addEventListener("pointermove", (e) => {
-      if (!micDragging || !selectedTarget) return;
+      if (!micDragging || !selectedTarget || calLocked) return;
       const dx = e.clientX - micStartX;
-      selectedTarget.ref.angle = normalizeAngle(micStartAngle + dx * 0.45);
+      selectedTarget.ref.angle = normalizeAngle(
+        micStartAngle + dx * MODE_DRAG_SCALE[calMode]
+      );
       syncAngleControl();
       audio.playTick();
     });
@@ -989,9 +1065,10 @@
     micrometerInstrument.addEventListener(
       "wheel",
       (e) => {
-        if (!selectedTarget) return;
+        if (!selectedTarget || calLocked) return;
         e.preventDefault();
-        const delta = e.deltaY > 0 ? 0.5 : -0.5;
+        const step = MODE_STEPS[calMode];
+        const delta = e.deltaY > 0 ? step : -step;
         selectedTarget.ref.angle = normalizeAngle(selectedTarget.ref.angle + delta);
         syncAngleControl();
         audio.playTick();

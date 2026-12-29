@@ -216,12 +216,21 @@
             <input id="angleSlider" type="range" min="-180" max="180" step="0.5" value="0" />
             <button id="nudgeRight" class="nudge-btn" type="button" title="Rotate CW (E / →)">+</button>
           </div>
+          <div class="cal-mode-bar" role="group" aria-label="Calibration mode">
+            <button class="mode-btn" data-mode="coarse" type="button">COARSE</button>
+            <button class="mode-btn active" data-mode="fine" type="button">FINE</button>
+            <button class="mode-btn" data-mode="ratchet" type="button">RATCHET</button>
+            <button id="lockCalBtn" class="lock-btn" type="button" title="Lock calibration within tolerance">LOCK</button>
+          </div>
+
           <div class="deck-mini-stats">
             <span>MIC <strong id="micMmValue">25.00 mm</strong></span>
-            <span>SPD <strong id="teleSpeed">0 px/s</strong></span>
-            <span>BNC <strong id="teleBounces">0</strong></span>
+            <span>ERR <strong id="micErrValue">0.00°</strong></span>
+            <span>ΔL <strong id="micExpValue">+0.00 μm</strong></span>
             <span>RUN <strong id="teleTime">0.00s</strong></span>
           </div>
+          <span id="teleSpeed" hidden>0</span>
+          <span id="teleBounces" hidden>0</span>
         </div>
 
         <div class="panel-block deck-actions">
