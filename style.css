@@ -514,6 +514,61 @@ body {
   cursor: not-allowed;
 }
 
+/* Phase 9: Dual Battery Management */
+.battery-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.bat-unit {
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: #0d1218;
+  border: 1px solid var(--line);
+}
+
+.bat-head {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+
+.bat-head strong {
+  color: var(--text-main);
+}
+
+.bat-bar {
+  height: 7px;
+  border-radius: 3px;
+  background: #070b0f;
+  overflow: hidden;
+  border: 1px solid var(--line-bright);
+}
+
+.bat-fill {
+  height: 100%;
+  transition: width 0.15s ease;
+}
+
+.bat-a {
+  background: linear-gradient(90deg, #f5a623, #10e89a);
+}
+
+.bat-b {
+  background: linear-gradient(90deg, #0088aa, #00e5ff);
+}
+
+.bat-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 5px;
+}
+
 .deck-mini-stats {
   display: flex;
   justify-content: space-between;

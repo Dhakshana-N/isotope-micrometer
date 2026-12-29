@@ -234,6 +234,21 @@
         </div>
 
         <div class="panel-block deck-actions">
+          <div class="battery-row" aria-label="Dual Battery Management">
+            <div class="bat-unit">
+              <div class="bat-head"><span>CELL A · MECH</span><strong id="cellAPct">100%</strong></div>
+              <div class="bat-bar"><div id="cellAFill" class="bat-fill bat-a" style="width:100%"></div></div>
+            </div>
+            <div class="bat-unit">
+              <div class="bat-head"><span>CELL B · ACCEL</span><strong id="cellBPct">100%</strong></div>
+              <div class="bat-bar"><div id="cellBFill" class="bat-fill bat-b" style="width:100%"></div></div>
+            </div>
+          </div>
+          <div class="bat-controls">
+            <button id="transferBtn" class="mode-btn" type="button" title="Transfer energy between Cell A and B">A ⇄ B</button>
+            <button id="inductiveBtn" class="mode-btn" type="button" title="Inductive Recharge Rings">RECHARGE</button>
+            <button id="recoverBtn" class="lock-btn" type="button" title="Emergency Recovery">RECOVER</button>
+          </div>
           <button id="fireBtn" class="btn btn-primary btn-lg" type="button">
             <span>FIRE ISOTOPE</span>
             <kbd>SPACE</kbd>

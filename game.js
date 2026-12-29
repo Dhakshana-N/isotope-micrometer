@@ -36,6 +36,13 @@
   const micToleranceBadge = document.getElementById("micToleranceBadge");
   const lockCalBtn = document.getElementById("lockCalBtn");
   const modeBtns = Array.from(document.querySelectorAll(".mode-btn"));
+  const cellAFill = document.getElementById("cellAFill");
+  const cellBFill = document.getElementById("cellBFill");
+  const cellAPct = document.getElementById("cellAPct");
+  const cellBPct = document.getElementById("cellBPct");
+  const transferBtn = document.getElementById("transferBtn");
+  const inductiveBtn = document.getElementById("inductiveBtn");
+  const recoverBtn = document.getElementById("recoverBtn");
   const nudgeLeft = document.getElementById("nudgeLeft");
   const nudgeRight = document.getElementById("nudgeRight");
   const fireBtn = document.getElementById("fireBtn");
@@ -77,6 +84,9 @@
   let previewEnabled = true;
   let calMode = "fine"; // coarse | fine | ratchet
   let calLocked = false;
+  let cellA = 100; // mechanical & lead shields
+  let cellB = 100; // marble acceleration
+  let recharging = false;
   const MODE_STEPS = { coarse: 2.0, fine: 0.5, ratchet: 0.1 };
   const MODE_DRAG_SCALE = { coarse: 0.85, fine: 0.4, ratchet: 0.12 };
   let state = null;
@@ -268,7 +278,22 @@
     statusOverlay.classList.remove("hidden");
   }
 
+  function syncBatteryUI() {
+    cellA = Math.max(0, Math.min(100, cellA));
+    cellB = Math.max(0, Math.min(100, cellB));
+    if (cellAFill) cellAFill.style.width = `${cellA.toFixed(0)}%`;
+    if (cellBFill) cellBFill.style.width = `${cellB.toFixed(0)}%`;
+    if (cellAPct) cellAPct.textContent = `${Math.round(cellA)}%`;
+    if (cellBPct) cellBPct.textContent = `${Math.round(cellB)}%`;
+  }
+
   function fireIsotope() {
+    if (cellB < 12) {
+      audio.playFail();
+      return;
+    }
+    cellB = Math.max(0, cellB - 12);
+    syncBatteryUI();
     audio.unlock();
     const lv = state.level;
     const rad = (lv.emitter.angle * Math.PI) / 180;
@@ -1029,11 +1054,42 @@
     audio.playTick();
   });
 
+  // Phase 9: Battery controls
+  if (transferBtn) {
+    transferBtn.addEventListener("click", () => {
+      const avg = (cellA + cellB) / 2;
+      cellA = avg;
+      cellB = avg;
+      syncBatteryUI();
+      audio.playTick();
+    });
+  }
+
+  if (inductiveBtn) {
+    inductiveBtn.addEventListener("click", () => {
+      recharging = !recharging;
+      inductiveBtn.classList.toggle("active", recharging);
+      audio.playTick();
+    });
+  }
+
+  if (recoverBtn) {
+    recoverBtn.addEventListener("click", () => {
+      cellA = Math.max(cellA, 45);
+      cellB = Math.max(cellB, 45);
+      recharging = false;
+      if (inductiveBtn) inductiveBtn.classList.remove("active");
+      syncBatteryUI();
+      audio.playBounce(0.6);
+    });
+  }
+
   // Phase 7: Mode switching & tolerance-gated locking
   modeBtns.forEach((btn) => {
+    if (!btn.dataset.mode) return;
     btn.addEventListener("click", () => {
       calMode = btn.dataset.mode;
-      modeBtns.forEach((b) => b.classList.toggle("active", b === btn));
+      modeBtns.filter((b) => b.dataset.mode).forEach((b) => b.classList.toggle("active", b === btn));
       audio.playTick();
     });
   });
@@ -1288,6 +1344,15 @@
   function loop(now) {
     const dt = Math.min(0.033, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
+    if (recharging) {
+      cellA = Math.min(100, cellA + 18 * dt);
+      cellB = Math.min(100, cellB + 18 * dt);
+      syncBatteryUI();
+      if (cellA >= 100 && cellB >= 100) {
+        recharging = false;
+        if (inductiveBtn) inductiveBtn.classList.remove("active");
+      }
+    }
     stepPhysics(dt);
     render();
     requestAnimationFrame(loop);
