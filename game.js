@@ -1149,7 +1149,7 @@
       }
       shieldDeployed = !shieldDeployed;
       shieldBtn.classList.toggle("active", shieldDeployed);
-      audio.playTick();
+      audio.playShield(shieldDeployed);
     });
   }
 
@@ -1173,7 +1173,7 @@
       }
       calLocked = !calLocked;
       syncAngleControl();
-      audio.playTick();
+      audio.playLock();
     });
   }
 
