@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Isotope Micrometer — The Precision Decay Protocol</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="ring"></span>
+          <span class="core"></span>
+        </div>
+        <div class="brand-text">
+          <h1>ISOTOPE MICROMETER</h1>
+          <p class="subtitle">The Precision Decay Protocol</p>
+        </div>
+      </div>
+
+      <nav class="stage-nav" aria-label="Stage selector">
+        <button class="stage-btn active" data-stage="0" type="button">
+          <span class="stage-num">I</span>
+          <span class="stage-name">Calibration</span>
+        </button>
+        <button class="stage-btn" data-stage="1" type="button">
+          <span class="stage-num">II</span>
+          <span class="stage-name">Thermal Drift</span>
+        </button>
+        <button class="stage-btn" data-stage="2" type="button">
+          <span class="stage-num">III</span>
+          <span class="stage-name">Harmonic</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button id="audioToggle" class="icon-btn" type="button" title="Toggle Web Audio" aria-label="Toggle Audio">
+          <span id="audioIcon">SFX ON</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="bench-layout">
+      <section class="canvas-panel">
+        <div class="canvas-frame">
+          <canvas id="gameCanvas" width="960" height="560"></canvas>
+
+          <div id="statusOverlay" class="overlay hidden" role="status" aria-live="polite">
+            <div class="overlay-card">
+              <div id="overlayBadge" class="overlay-badge">RESONANCE LOCK</div>
+              <h2 id="overlayTitle">Stage Calibrated</h2>
+              <p id="overlayDesc">Isotope integrity arrived inside the micrometer tolerance band.</p>
+              <div class="overlay-metrics">
+                <div class="metric">
+                  <span class="metric-label">ARRIVAL</span>
+                  <span id="metricArrival" class="metric-val">--%</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label">TARGET</span>
+                  <span id="metricTarget" class="metric-val">--%</span>
+                </div>
+                <div class="metric">
+                  <span class="metric-label">TIME</span>
+                  <span id="metricTime" class="metric-val">--s</span>
+                </div>
+              </div>
+              <div class="overlay-actions">
+                <button id="overlayRetryBtn" class="btn btn-secondary" type="button">Retry</button>
+                <button id="overlayNextBtn" class="btn btn-primary" type="button">Next Stage</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hint-strip">
+          <span id="stageHint">Drag mirrors to move · Drag brass/steel ring handles (or press Q/E) to rotate · Space to fire</span>
+        </div>
+      </section>
+
+      <aside class="control-panel">
+        <div class="panel-block">
+          <div class="block-label">ACTIVE STAGE</div>
+          <div id="stageTitle" class="stage-heading">Level 1 · First Calibration</div>
+          <p id="stageObjective" class="stage-desc">
+            Bounce the isotope off the deflector mirror so it reaches the detector with 45%–75% remaining integrity.
+          </p>
+        </div>
+
+        <div class="panel-block">
+          <div class="block-label">
+            <span>DECAY MICROMETER</span>
+            <span id="integrityReadout" class="mono-val">100.0%</span>
+          </div>
+          <div class="meter-track">
+            <div id="targetWindowBand" class="meter-window"></div>
+            <div id="integrityFill" class="meter-fill"></div>
+            <div id="integrityMarker" class="meter-marker"></div>
+          </div>
+          <div class="meter-scale">
+            <span>0% INERT</span>
+            <span id="windowLabel">45%–75%</span>
+            <span>100% HOT</span>
+          </div>
+        </div>
+
+        <div class="panel-block telemetry-grid">
+          <div class="tele-cell">
+            <span class="tele-label">SPEED</span>
+            <span id="teleSpeed" class="tele-val">0 px/s</span>
+          </div>
+          <div class="tele-cell">
+            <span class="tele-label">BOUNCES</span>
+            <span id="teleBounces" class="tele-val">0</span>
+          </div>
+          <div class="tele-cell">
+            <span class="tele-label">ELAPSED</span>
+            <span id="teleTime" class="tele-val">0.00s</span>
+          </div>
+          <div class="tele-cell">
+            <span class="tele-label">SELECTED</span>
+            <span id="teleSelected" class="tele-val">Emitter</span>
+          </div>
+        </div>
+
+        <div class="panel-block">
+          <div class="block-label">FINE ANGLE ADJUST</div>
+          <div class="slider-row">
+            <button id="nudgeLeft" class="nudge-btn" type="button" title="Rotate CCW (Q)">−</button>
+            <input id="angleSlider" type="range" min="-180" max="180" step="0.5" value="0" />
+            <button id="nudgeRight" class="nudge-btn" type="button" title="Rotate CW (E)">+</button>
+          </div>
+          <div class="angle-readout">
+            <span>Orientation</span>
+            <span id="angleValue" class="mono-val">0.0°</span>
+          </div>
+        </div>
+
+        <div class="panel-block action-stack">
+          <button id="fireBtn" class="btn btn-primary btn-lg" type="button">
+            <span>FIRE ISOTOPE</span>
+            <kbd>SPACE</kbd>
+          </button>
+          <div class="btn-row">
+            <button id="resetBtn" class="btn btn-secondary" type="button">Reset Stage <kbd>R</kbd></button>
+            <button id="clearTrailBtn" class="btn btn-ghost" type="button">Clear Trace</button>
+          </div>
+        </div>
+
+        <div class="panel-block legend">
+          <div class="legend-item"><span class="swatch sw-emitter"></span>Brass Emitter</div>
+          <div class="legend-item"><span class="swatch sw-mirror"></span>Deflector Mirror</div>
+          <div class="legend-item"><span class="swatch sw-mod"></span>Moderator (Slows)</div>
+          <div class="legend-item"><span class="swatch sw-acc"></span>Accelerator (Boosts)</div>
+          <div class="legend-item"><span class="swatch sw-shield"></span>Lead Shield</div>
+          <div class="legend-item"><span class="swatch sw-detector"></span>Detector Target</div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="levels.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

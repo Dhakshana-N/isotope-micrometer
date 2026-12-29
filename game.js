@@ -1,0 +1,901 @@
+(function () {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+  const audio = new AudioEngine();
+
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // UI elements
+  const stageBtns = Array.from(document.querySelectorAll(".stage-btn"));
+  const audioToggle = document.getElementById("audioToggle");
+  const audioIcon = document.getElementById("audioIcon");
+  const stageTitle = document.getElementById("stageTitle");
+  const stageObjective = document.getElementById("stageObjective");
+  const stageHint = document.getElementById("stageHint");
+  const integrityReadout = document.getElementById("integrityReadout");
+  const targetWindowBand = document.getElementById("targetWindowBand");
+  const integrityFill = document.getElementById("integrityFill");
+  const integrityMarker = document.getElementById("integrityMarker");
+  const windowLabel = document.getElementById("windowLabel");
+  const teleSpeed = document.getElementById("teleSpeed");
+  const teleBounces = document.getElementById("teleBounces");
+  const teleTime = document.getElementById("teleTime");
+  const teleSelected = document.getElementById("teleSelected");
+  const angleSlider = document.getElementById("angleSlider");
+  const angleValue = document.getElementById("angleValue");
+  const nudgeLeft = document.getElementById("nudgeLeft");
+  const nudgeRight = document.getElementById("nudgeRight");
+  const fireBtn = document.getElementById("fireBtn");
+  const resetBtn = document.getElementById("resetBtn");
+  const clearTrailBtn = document.getElementById("clearTrailBtn");
+
+  const statusOverlay = document.getElementById("statusOverlay");
+  const overlayBadge = document.getElementById("overlayBadge");
+  const overlayTitle = document.getElementById("overlayTitle");
+  const overlayDesc = document.getElementById("overlayDesc");
+  const metricArrival = document.getElementById("metricArrival");
+  const metricTarget = document.getElementById("metricTarget");
+  const metricTime = document.getElementById("metricTime");
+  const overlayRetryBtn = document.getElementById("overlayRetryBtn");
+  const overlayNextBtn = document.getElementById("overlayNextBtn");
+
+  let stageIndex = 0;
+  let clearedStages = new Set();
+  let state = null;
+  let selectedTarget = null; // { kind: 'emitter' | 'mirror', ref }
+  let dragMode = null; // 'move' | 'rotate'
+  let dragOffset = { x: 0, y: 0 };
+  let lastFrameTime = performance.now();
+  let lastTrace = [];
+  let geigerAccum = 0;
+
+  function cloneLevel(idx) {
+    const src = LEVELS[idx];
+    return {
+      ...src,
+      emitter: { ...src.emitter },
+      detector: { ...src.detector },
+      mirrors: src.mirrors.map((m) => ({ ...m })),
+      fields: src.fields.map((f) => ({ ...f })),
+      shields: src.shields.map((s) => ({ ...s }))
+    };
+  }
+
+  function loadStage(idx) {
+    stageIndex = idx;
+    const level = cloneLevel(idx);
+    state = {
+      level,
+      particle: null,
+      trail: [],
+      elapsed: 0,
+      bounces: 0,
+      currentIntegrity: 1,
+      status: "ready" // ready | running | win | fail
+    };
+    lastTrace = [];
+    selectedTarget = { kind: "emitter", ref: level.emitter };
+    hideOverlay();
+    syncStageUI();
+    syncAngleControl();
+    updateTelemetry(0);
+  }
+
+  function syncStageUI() {
+    const lv = state.level;
+    stageBtns.forEach((btn, i) => {
+      btn.classList.toggle("active", i === stageIndex);
+      btn.classList.toggle("cleared", clearedStages.has(i));
+    });
+    stageTitle.textContent = lv.name;
+    stageObjective.textContent = lv.description;
+    stageHint.textContent = lv.hint;
+
+    const minPct = lv.targetMin * 100;
+    const maxPct = lv.targetMax * 100;
+    targetWindowBand.style.left = `${minPct}%`;
+    targetWindowBand.style.width = `${maxPct - minPct}%`;
+    windowLabel.textContent = `${Math.round(minPct)}%–${Math.round(maxPct)}%`;
+
+    updateDecayMeter(state.currentIntegrity);
+  }
+
+  function syncAngleControl() {
+    if (!selectedTarget) return;
+    const ang = normalizeAngle(selectedTarget.ref.angle);
+    angleSlider.value = ang;
+    angleValue.textContent = `${ang.toFixed(1)}°`;
+    teleSelected.textContent =
+      selectedTarget.kind === "emitter" ? "Emitter" : `Mirror ${selectedTarget.ref.id}`;
+  }
+
+  function normalizeAngle(deg) {
+    let a = ((deg + 180) % 360 + 360) % 360 - 180;
+    return Math.round(a * 2) / 2;
+  }
+
+  function updateDecayMeter(val) {
+    const clamped = Math.max(0, Math.min(1, val));
+    const pct = (clamped * 100).toFixed(1);
+    integrityReadout.textContent = `${pct}%`;
+    integrityFill.style.width = `${pct}%`;
+    integrityMarker.style.left = `${pct}%`;
+  }
+
+  function updateTelemetry(speed) {
+    teleSpeed.textContent = `${Math.round(speed)} px/s`;
+    teleBounces.textContent = `${state.bounces}`;
+    teleTime.textContent = `${state.elapsed.toFixed(2)}s`;
+  }
+
+  function hideOverlay() {
+    statusOverlay.classList.add("hidden");
+  }
+
+  function showOverlay(win, badge, title, desc, arrivalPct) {
+    overlayBadge.textContent = badge;
+    overlayBadge.classList.toggle("fail", !win);
+    overlayTitle.textContent = title;
+    overlayDesc.textContent = desc;
+    metricArrival.textContent =
+      arrivalPct === null ? "LOST" : `${(arrivalPct * 100).toFixed(1)}%`;
+    metricTarget.textContent = `${Math.round(state.level.targetMin * 100)}–${Math.round(
+      state.level.targetMax * 100
+    )}%`;
+    metricTime.textContent = `${state.elapsed.toFixed(2)}s`;
+
+    const hasNext = stageIndex < LEVELS.length - 1;
+    overlayNextBtn.style.display = win && hasNext ? "inline-flex" : "none";
+    statusOverlay.classList.remove("hidden");
+  }
+
+  function fireIsotope() {
+    audio.unlock();
+    const lv = state.level;
+    const rad = (lv.emitter.angle * Math.PI) / 180;
+    const startDist = 28;
+    state.particle = {
+      x: lv.emitter.x + Math.cos(rad) * startDist,
+      y: lv.emitter.y + Math.sin(rad) * startDist,
+      vx: Math.cos(rad) * lv.launchSpeed,
+      vy: Math.sin(rad) * lv.launchSpeed,
+      integrity: 1,
+      radius: 7,
+      lastMirrorId: null,
+      cooldown: 0
+    };
+    state.trail = [];
+    state.elapsed = 0;
+    state.bounces = 0;
+    state.currentIntegrity = 1;
+    state.status = "running";
+    geigerAccum = 0;
+    hideOverlay();
+    audio.playEmit();
+    updateDecayMeter(1);
+    updateTelemetry(lv.launchSpeed);
+  }
+
+  function getMirrorEndpoints(m) {
+    const rad = (m.angle * Math.PI) / 180;
+    const dx = Math.cos(rad) * (m.length / 2);
+    const dy = Math.sin(rad) * (m.length / 2);
+    return {
+      x1: m.x - dx,
+      y1: m.y - dy,
+      x2: m.x + dx,
+      y2: m.y + dy
+    };
+  }
+
+  function pointToSegmentDistance(px, py, x1, y1, x2, y2) {
+    const vx = x2 - x1;
+    const vy = y2 - y1;
+    const lenSq = vx * vx + vy * vy || 1;
+    let t = ((px - x1) * vx + (py - y1) * vy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+    const cx = x1 + t * vx;
+    const cy = y1 + t * vy;
+    return { dist: Math.hypot(px - cx, py - cy), cx, cy };
+  }
+
+  function stepPhysics(dt) {
+    if (state.status !== "running" || !state.particle) return;
+    const p = state.particle;
+    const lv = state.level;
+
+    state.elapsed += dt;
+    p.integrity = Math.max(0, p.integrity - lv.decayRate * dt);
+    state.currentIntegrity = p.integrity;
+    if (p.cooldown > 0) p.cooldown -= dt;
+
+    // Subtle Geiger clicks as isotope decays
+    geigerAccum += dt * (1.2 + (1 - p.integrity) * 3.5);
+    if (geigerAccum >= 0.48) {
+      geigerAccum = 0;
+      audio.playGeiger();
+    }
+
+    // Check field zones (moderator / accelerator)
+    let speedMultiplier = 1;
+    for (const f of lv.fields) {
+      if (p.x >= f.x && p.x <= f.x + f.w && p.y >= f.y && p.y <= f.y + f.h) {
+        speedMultiplier = f.factor;
+      }
+    }
+
+    const stepX = p.vx * speedMultiplier * dt;
+    const stepY = p.vy * speedMultiplier * dt;
+    const subSteps = 3;
+    for (let s = 0; s < subSteps; s++) {
+      p.x += stepX / subSteps;
+      p.y += stepY / subSteps;
+
+      // Mirror reflections
+      for (const m of lv.mirrors) {
+        if (p.lastMirrorId === m.id && p.cooldown > 0) continue;
+        const seg = getMirrorEndpoints(m);
+        const hit = pointToSegmentDistance(p.x, p.y, seg.x1, seg.y1, seg.x2, seg.y2);
+        if (hit.dist <= p.radius + 4) {
+          const tx = seg.x2 - seg.x1;
+          const ty = seg.y2 - seg.y1;
+          const len = Math.hypot(tx, ty) || 1;
+          let nx = -ty / len;
+          let ny = tx / len;
+          if (p.vx * nx + p.vy * ny > 0) {
+            nx = -nx;
+            ny = -ny;
+          }
+          const dot = p.vx * nx + p.vy * ny;
+          p.vx -= 2 * dot * nx;
+          p.vy -= 2 * dot * ny;
+          p.x = hit.cx + nx * (p.radius + 5);
+          p.y = hit.cy + ny * (p.radius + 5);
+          p.lastMirrorId = m.id;
+          p.cooldown = 0.08;
+          state.bounces += 1;
+          audio.playBounce(p.integrity);
+          break;
+        }
+      }
+
+      // Lead shield collisions
+      for (const sh of lv.shields) {
+        const cx = Math.max(sh.x, Math.min(p.x, sh.x + sh.w));
+        const cy = Math.max(sh.y, Math.min(p.y, sh.y + sh.h));
+        if (Math.hypot(p.x - cx, p.y - cy) <= p.radius) {
+          finishRun("fail", "ABSORBED", "Lead Shield Impact", "The isotope was absorbed by a lead shield barrier.", null);
+          return;
+        }
+      }
+
+      // Detector hit check
+      const dDist = Math.hypot(p.x - lv.detector.x, p.y - lv.detector.y);
+      if (dDist <= lv.detector.radius + p.radius * 0.5) {
+        if (p.integrity >= lv.targetMin && p.integrity <= lv.targetMax) {
+          clearedStages.add(stageIndex);
+          syncStageUI();
+          finishRun(
+            "win",
+            "RESONANCE LOCK",
+            "Stage Calibrated",
+            `Precision decay protocol achieved inside the ${Math.round(
+              lv.targetMin * 100
+            )}%–${Math.round(lv.targetMax * 100)}% band.`,
+            p.integrity
+          );
+        } else if (p.integrity > lv.targetMax) {
+          finishRun(
+            "fail",
+            "OVERLOAD",
+            "Arrived Too Hot",
+            "The isotope reached the detector before decaying enough. Lengthen the path or use a Moderator.",
+            p.integrity
+          );
+        } else {
+          finishRun(
+            "fail",
+            "DECAYED OUT",
+            "Arrived Too Inert",
+            "The isotope lost too much integrity before arrival. Shorten the path or use an Accelerator.",
+            p.integrity
+          );
+        }
+        return;
+      }
+    }
+
+    state.trail.push({ x: p.x, y: p.y, integrity: p.integrity });
+    if (state.trail.length > 260) state.trail.shift();
+
+    // Out of bounds
+    if (p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) {
+      finishRun("fail", "SIGNAL LOST", "Chamber Breach", "The isotope left the optical bench before hitting the detector.", null);
+      return;
+    }
+
+    // Decayed to zero
+    if (p.integrity <= 0.01) {
+      finishRun("fail", "EXTINGUISHED", "Complete Decay", "The isotope fully decayed before reaching the detector.", 0);
+      return;
+    }
+
+    updateDecayMeter(p.integrity);
+    updateTelemetry(Math.hypot(p.vx * speedMultiplier, p.vy * speedMultiplier));
+  }
+
+  function finishRun(result, badge, title, desc, arrivalPct) {
+    state.status = result;
+    lastTrace = state.trail.slice();
+    state.particle = null;
+    if (result === "win") {
+      audio.playSuccess();
+    } else {
+      audio.playFail();
+    }
+    showOverlay(result === "win", badge, title, desc, arrivalPct);
+  }
+
+  function computePreviewPath() {
+    const lv = state.level;
+    const rad = (lv.emitter.angle * Math.PI) / 180;
+    let x = lv.emitter.x + Math.cos(rad) * 28;
+    let y = lv.emitter.y + Math.sin(rad) * 28;
+    let vx = Math.cos(rad);
+    let vy = Math.sin(rad);
+    const pts = [{ x, y }];
+    let lastMirror = null;
+
+    for (let step = 0; step < 190; step++) {
+      x += vx * 5;
+      y += vy * 5;
+      if (x < 0 || x > W || y < 0 || y > H) break;
+
+      let hitShield = false;
+      for (const sh of lv.shields) {
+        if (x >= sh.x && x <= sh.x + sh.w && y >= sh.y && y <= sh.y + sh.h) {
+          pts.push({ x, y });
+          hitShield = true;
+          break;
+        }
+      }
+      if (hitShield) break;
+
+      for (const m of lv.mirrors) {
+        if (m.id === lastMirror) continue;
+        const seg = getMirrorEndpoints(m);
+        const hit = pointToSegmentDistance(x, y, seg.x1, seg.y1, seg.x2, seg.y2);
+        if (hit.dist <= 6) {
+          const tx = seg.x2 - seg.x1;
+          const ty = seg.y2 - seg.y1;
+          const len = Math.hypot(tx, ty) || 1;
+          let nx = -ty / len;
+          let ny = tx / len;
+          if (vx * nx + vy * ny > 0) {
+            nx = -nx;
+            ny = -ny;
+          }
+          const dot = vx * nx + vy * ny;
+          vx -= 2 * dot * nx;
+          vy -= 2 * dot * ny;
+          x = hit.cx + nx * 7;
+          y = hit.cy + ny * 7;
+          lastMirror = m.id;
+          pts.push({ x, y });
+          break;
+        }
+      }
+
+      if (Math.hypot(x - lv.detector.x, y - lv.detector.y) <= lv.detector.radius) {
+        pts.push({ x, y });
+        break;
+      }
+
+      if (step % 4 === 0) pts.push({ x, y });
+    }
+    return pts;
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+    drawGrid();
+
+    const lv = state.level;
+
+    // Draw field zones
+    for (const f of lv.fields) {
+      const isMod = f.type === "moderator";
+      ctx.save();
+      ctx.fillStyle = isMod ? "rgba(245, 166, 35, 0.11)" : "rgba(56, 232, 255, 0.11)";
+      ctx.strokeStyle = isMod ? "rgba(245, 166, 35, 0.65)" : "rgba(56, 232, 255, 0.7)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([7, 5]);
+      ctx.fillRect(f.x, f.y, f.w, f.h);
+      ctx.strokeRect(f.x, f.y, f.w, f.h);
+      ctx.setLineDash([]);
+
+      ctx.font = "700 10px ui-monospace, Consolas, monospace";
+      ctx.fillStyle = isMod ? "#f5a623" : "#38e8ff";
+      ctx.fillText(f.label, f.x + 8, f.y + 16);
+      ctx.restore();
+    }
+
+    // Draw lead shields
+    for (const sh of lv.shields) {
+      ctx.save();
+      ctx.fillStyle = "#26303d";
+      ctx.strokeStyle = "#5b6d82";
+      ctx.lineWidth = 2;
+      ctx.fillRect(sh.x, sh.y, sh.w, sh.h);
+      ctx.strokeRect(sh.x, sh.y, sh.w, sh.h);
+
+      // Diagonal hatching
+      ctx.beginPath();
+      ctx.rect(sh.x, sh.y, sh.w, sh.h);
+      ctx.clip();
+      ctx.strokeStyle = "rgba(255,255,255,0.06)";
+      ctx.lineWidth = 2;
+      for (let i = -sh.h; i < sh.w + sh.h; i += 14) {
+        ctx.moveTo(sh.x + i, sh.y);
+        ctx.lineTo(sh.x + i - sh.h, sh.y + sh.h);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Preview sightline
+    if (state.status !== "running") {
+      const preview = computePreviewPath();
+      ctx.save();
+      ctx.beginPath();
+      preview.forEach((pt, i) => {
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      ctx.strokeStyle = "rgba(56, 232, 255, 0.28)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 6]);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Previous trace
+    if (lastTrace.length > 1) {
+      drawTrail(lastTrace, 0.35);
+    }
+    if (state.trail.length > 1) {
+      drawTrail(state.trail, 0.95);
+    }
+
+    // Detector target
+    drawDetector(lv.detector, lv.targetMin, lv.targetMax);
+
+    // Mirrors
+    for (const m of lv.mirrors) {
+      drawMirror(m, selectedTarget && selectedTarget.kind === "mirror" && selectedTarget.ref.id === m.id);
+    }
+
+    // Emitter
+    drawEmitter(lv.emitter, selectedTarget && selectedTarget.kind === "emitter");
+
+    // Active particle
+    if (state.particle) {
+      const p = state.particle;
+      const color = integrityColor(p.integrity);
+      ctx.save();
+      const grad = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, 24 * p.integrity + 8);
+      grad.addColorStop(0, color);
+      grad.addColorStop(0.4, "rgba(56, 232, 255, 0.25)");
+      grad.addColorStop(1, "rgba(56, 232, 255, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 24 * p.integrity + 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius * (0.65 + 0.35 * p.integrity), 0, Math.PI * 2);
+      ctx.fill();
+
+      // Integrity ring around particle
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p.integrity);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function integrityColor(v) {
+    if (v > 0.72) return "#38e8ff";
+    if (v >= 0.4) return "#2ee59d";
+    if (v >= 0.2) return "#f5a623";
+    return "#ff5e78";
+  }
+
+  function drawTrail(points, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    for (let i = 1; i < points.length; i++) {
+      ctx.strokeStyle = integrityColor(points[i].integrity);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(points[i - 1].x, points[i - 1].y);
+      ctx.lineTo(points[i].x, points[i].y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawGrid() {
+    ctx.save();
+    ctx.strokeStyle = "rgba(50, 80, 115, 0.22)";
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= W; x += 40) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, H);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= H; y += 40) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+
+    // Micrometer border ruler ticks
+    ctx.strokeStyle = "rgba(138, 160, 184, 0.35)";
+    for (let x = 20; x < W; x += 20) {
+      const len = x % 100 === 0 ? 10 : 5;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, len);
+      ctx.moveTo(x, H);
+      ctx.lineTo(x, H - len);
+      ctx.stroke();
+    }
+    for (let y = 20; y < H; y += 20) {
+      const len = y % 100 === 0 ? 10 : 5;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(len, y);
+      ctx.moveTo(W, y);
+      ctx.lineTo(W - len, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawEmitter(em, isSelected) {
+    const rad = (em.angle * Math.PI) / 180;
+    ctx.save();
+    ctx.translate(em.x, em.y);
+
+    if (isSelected) {
+      ctx.strokeStyle = "rgba(245, 166, 35, 0.5)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 38, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.rotate(rad);
+    // Barrel
+    ctx.fillStyle = "#c98b2c";
+    ctx.strokeStyle = "#f5a623";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(0, -8, 28, 16);
+    ctx.strokeRect(0, -8, 28, 16);
+
+    // Rotation handle dot
+    ctx.fillStyle = "#f5a623";
+    ctx.beginPath();
+    ctx.arc(38, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Base hub
+    ctx.fillStyle = "#1b2838";
+    ctx.strokeStyle = "#f5a623";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f5a623";
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawMirror(m, isSelected) {
+    const rad = (m.angle * Math.PI) / 180;
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.rotate(rad);
+
+    // Selection glow
+    if (isSelected) {
+      ctx.strokeStyle = "rgba(56, 232, 255, 0.45)";
+      ctx.lineWidth = 12;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-m.length / 2, 0);
+      ctx.lineTo(m.length / 2, 0);
+      ctx.stroke();
+    }
+
+    // Steel body
+    ctx.strokeStyle = "#8bb9e8";
+    ctx.lineWidth = 7;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-m.length / 2, 0);
+    ctx.lineTo(m.length / 2, 0);
+    ctx.stroke();
+
+    // Reflective edge
+    ctx.strokeStyle = "#e6f4ff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-m.length / 2 + 4, 0);
+    ctx.lineTo(m.length / 2 - 4, 0);
+    ctx.stroke();
+
+    // Pivot
+    ctx.fillStyle = "#0b141f";
+    ctx.strokeStyle = isSelected ? "#38e8ff" : "#8bb9e8";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rotation handles on ends
+    if (isSelected) {
+      ctx.fillStyle = "#38e8ff";
+      ctx.beginPath();
+      ctx.arc(m.length / 2 + 12, 0, 5, 0, Math.PI * 2);
+      ctx.arc(-m.length / 2 - 12, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+
+    // Label
+    ctx.save();
+    ctx.font = "700 10px ui-monospace, Consolas, monospace";
+    ctx.fillStyle = isSelected ? "#38e8ff" : "#8aa0b8";
+    ctx.fillText(m.id, m.x - 7, m.y - 14);
+    ctx.restore();
+  }
+
+  function drawDetector(det, minV, maxV) {
+    ctx.save();
+    ctx.translate(det.x, det.y);
+
+    // Outer glow
+    const grad = ctx.createRadialGradient(0, 0, 8, 0, 0, det.radius + 18);
+    grad.addColorStop(0, "rgba(46, 229, 157, 0.3)");
+    grad.addColorStop(1, "rgba(46, 229, 157, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, det.radius + 18, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Main ring
+    ctx.strokeStyle = "#2ee59d";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, det.radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Target window arc
+    ctx.strokeStyle = "#f5a623";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(
+      0,
+      0,
+      det.radius - 7,
+      -Math.PI / 2 + Math.PI * 2 * minV,
+      -Math.PI / 2 + Math.PI * 2 * maxV
+    );
+    ctx.stroke();
+
+    // Crosshair
+    ctx.strokeStyle = "rgba(46, 229, 157, 0.6)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-det.radius + 8, 0);
+    ctx.lineTo(det.radius - 8, 0);
+    ctx.moveTo(0, -det.radius + 8);
+    ctx.lineTo(0, det.radius - 8);
+    ctx.stroke();
+
+    ctx.font = "700 10px ui-monospace, Consolas, monospace";
+    ctx.fillStyle = "#2ee59d";
+    ctx.textAlign = "center";
+    ctx.fillText("DETECTOR", 0, det.radius + 18);
+    ctx.restore();
+  }
+
+  function getPointerPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * W,
+      y: ((e.clientY - rect.top) / rect.height) * H
+    };
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    audio.unlock();
+    const pos = getPointerPos(e);
+    const lv = state.level;
+
+    // Check emitter rotation handle / body
+    const emRad = (lv.emitter.angle * Math.PI) / 180;
+    const emHandleX = lv.emitter.x + Math.cos(emRad) * 38;
+    const emHandleY = lv.emitter.y + Math.sin(emRad) * 38;
+    if (Math.hypot(pos.x - emHandleX, pos.y - emHandleY) <= 14 || Math.hypot(pos.x - lv.emitter.x, pos.y - lv.emitter.y) <= 24) {
+      selectedTarget = { kind: "emitter", ref: lv.emitter };
+      dragMode = "rotate";
+      syncAngleControl();
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
+
+    // Check mirrors (rotation handles first, then body)
+    for (const m of lv.mirrors) {
+      const mRad = (m.angle * Math.PI) / 180;
+      const hx1 = m.x + Math.cos(mRad) * (m.length / 2 + 12);
+      const hy1 = m.y + Math.sin(mRad) * (m.length / 2 + 12);
+      const hx2 = m.x - Math.cos(mRad) * (m.length / 2 + 12);
+      const hy2 = m.y - Math.sin(mRad) * (m.length / 2 + 12);
+
+      if (Math.hypot(pos.x - hx1, pos.y - hy1) <= 14 || Math.hypot(pos.x - hx2, pos.y - hy2) <= 14) {
+        selectedTarget = { kind: "mirror", ref: m };
+        dragMode = "rotate";
+        syncAngleControl();
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
+
+      const seg = getMirrorEndpoints(m);
+      const hit = pointToSegmentDistance(pos.x, pos.y, seg.x1, seg.y1, seg.x2, seg.y2);
+      if (hit.dist <= 16) {
+        selectedTarget = { kind: "mirror", ref: m };
+        dragMode = m.movable ? "move" : "rotate";
+        dragOffset = { x: m.x - pos.x, y: m.y - pos.y };
+        syncAngleControl();
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!dragMode || !selectedTarget) return;
+    const pos = getPointerPos(e);
+    const ref = selectedTarget.ref;
+
+    if (dragMode === "move") {
+      ref.x = Math.max(40, Math.min(W - 40, pos.x + dragOffset.x));
+      ref.y = Math.max(40, Math.min(H - 40, pos.y + dragOffset.y));
+    } else if (dragMode === "rotate") {
+      const ang = (Math.atan2(pos.y - ref.y, pos.x - ref.x) * 180) / Math.PI;
+      ref.angle = normalizeAngle(ang);
+      syncAngleControl();
+      audio.playTick();
+    }
+  });
+
+  canvas.addEventListener("pointerup", (e) => {
+    dragMode = null;
+    if (canvas.hasPointerCapture(e.pointerId)) {
+      canvas.releasePointerCapture(e.pointerId);
+    }
+  });
+
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      if (!selectedTarget) return;
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? 1.5 : -1.5;
+      selectedTarget.ref.angle = normalizeAngle(selectedTarget.ref.angle + delta);
+      syncAngleControl();
+      audio.playTick();
+    },
+    { passive: false }
+  );
+
+  // Controls
+  stageBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      loadStage(Number(btn.dataset.stage));
+    });
+  });
+
+  audioToggle.addEventListener("click", () => {
+    const on = audio.toggle();
+    audioIcon.textContent = on ? "SFX ON" : "SFX OFF";
+    audioToggle.classList.toggle("muted", !on);
+  });
+
+  angleSlider.addEventListener("input", () => {
+    if (!selectedTarget) return;
+    selectedTarget.ref.angle = Number(angleSlider.value);
+    angleValue.textContent = `${selectedTarget.ref.angle.toFixed(1)}°`;
+    audio.playTick();
+  });
+
+  nudgeLeft.addEventListener("click", () => {
+    if (!selectedTarget) return;
+    selectedTarget.ref.angle = normalizeAngle(selectedTarget.ref.angle - 1);
+    syncAngleControl();
+    audio.playTick();
+  });
+
+  nudgeRight.addEventListener("click", () => {
+    if (!selectedTarget) return;
+    selectedTarget.ref.angle = normalizeAngle(selectedTarget.ref.angle + 1);
+    syncAngleControl();
+    audio.playTick();
+  });
+
+  fireBtn.addEventListener("click", fireIsotope);
+  resetBtn.addEventListener("click", () => loadStage(stageIndex));
+  clearTrailBtn.addEventListener("click", () => {
+    lastTrace = [];
+    state.trail = [];
+  });
+
+  overlayRetryBtn.addEventListener("click", () => {
+    hideOverlay();
+    state.status = "ready";
+    state.currentIntegrity = 1;
+    updateDecayMeter(1);
+  });
+
+  overlayNextBtn.addEventListener("click", () => {
+    if (stageIndex < LEVELS.length - 1) {
+      loadStage(stageIndex + 1);
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space") {
+      e.preventDefault();
+      fireIsotope();
+    } else if (e.key === "r" || e.key === "R") {
+      loadStage(stageIndex);
+    } else if ((e.key === "q" || e.key === "Q" || e.key === "ArrowLeft") && selectedTarget) {
+      selectedTarget.ref.angle = normalizeAngle(selectedTarget.ref.angle - 1);
+      syncAngleControl();
+      audio.playTick();
+    } else if ((e.key === "e" || e.key === "E" || e.key === "ArrowRight") && selectedTarget) {
+      selectedTarget.ref.angle = normalizeAngle(selectedTarget.ref.angle + 1);
+      syncAngleControl();
+      audio.playTick();
+    }
+  });
+
+  function loop(now) {
+    const dt = Math.min(0.033, (now - lastFrameTime) / 1000);
+    lastFrameTime = now;
+    stepPhysics(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  loadStage(0);
+  requestAnimationFrame(loop);
+})();

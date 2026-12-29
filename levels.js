@@ -1,0 +1,88 @@
+const LEVELS = [
+  {
+    id: 1,
+    code: "I",
+    name: "Level 1 · First Calibration",
+    description:
+      "Bounce the isotope off the deflector mirror so it enters the detector with 45%–75% remaining integrity.",
+    hint: "Drag the mirror or its rotation ring (Q/E for fine angle) · Press Space to fire",
+    decayRate: 0.24, // integrity lost per second
+    launchSpeed: 310,
+    targetMin: 0.45,
+    targetMax: 0.75,
+    emitter: { x: 140, y: 400, angle: -34, movable: false },
+    detector: { x: 810, y: 380, radius: 34 },
+    mirrors: [
+      { id: "M1", x: 485, y: 205, length: 130, angle: 0, movable: true }
+    ],
+    fields: [],
+    shields: []
+  },
+  {
+    id: 2,
+    code: "II",
+    name: "Level 2 · Thermal Drift",
+    description:
+      "Route the isotope through the amber Moderator Field to slow its travel and age it into the 35%–60% decay window.",
+    hint: "Slow the isotope inside the Moderator zone before reaching the green detector",
+    decayRate: 0.22,
+    launchSpeed: 340,
+    targetMin: 0.35,
+    targetMax: 0.60,
+    emitter: { x: 120, y: 150, angle: 22, movable: false },
+    detector: { x: 820, y: 165, radius: 32 },
+    mirrors: [
+      { id: "M1", x: 350, y: 390, length: 125, angle: -18, movable: true },
+      { id: "M2", x: 645, y: 390, length: 125, angle: 24, movable: true }
+    ],
+    fields: [
+      {
+        type: "moderator",
+        x: 390,
+        y: 280,
+        w: 210,
+        h: 170,
+        factor: 0.52, // speed multiplier
+        label: "MODERATOR ×0.52"
+      }
+    ],
+    shields: [
+      { x: 445, y: 70, w: 70, h: 170 }
+    ]
+  },
+  {
+    id: 3,
+    code: "III",
+    name: "Level 3 · Critical Harmonic",
+    description:
+      "Bypass the lead shields and use the cyan Accelerator Gate to deliver the isotope inside the narrow 40%–58% window.",
+    hint: "Combine both mirrors with the Accelerator Gate to arrive before over-decay",
+    decayRate: 0.27,
+    launchSpeed: 320,
+    targetMin: 0.40,
+    targetMax: 0.58,
+    emitter: { x: 115, y: 455, angle: -42, movable: false },
+    detector: { x: 830, y: 425, radius: 30 },
+    mirrors: [
+      { id: "M1", x: 310, y: 135, length: 125, angle: 26, movable: true },
+      { id: "M2", x: 705, y: 155, length: 125, angle: 145, movable: true }
+    ],
+    fields: [
+      {
+        type: "accelerator",
+        x: 410,
+        y: 95,
+        w: 205,
+        h: 125,
+        factor: 1.55,
+        label: "ACCELERATOR ×1.55"
+      }
+    ],
+    shields: [
+      { x: 455, y: 295, w: 68, h: 210 },
+      { x: 245, y: 270, w: 46, h: 140 }
+    ]
+  }
+];
+
+window.LEVELS = LEVELS;
