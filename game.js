@@ -42,7 +42,9 @@
   const cellBPct = document.getElementById("cellBPct");
   const transferBtn = document.getElementById("transferBtn");
   const inductiveBtn = document.getElementById("inductiveBtn");
+  const shieldBtn = document.getElementById("shieldBtn");
   const recoverBtn = document.getElementById("recoverBtn");
+  const radStateLabel = document.getElementById("radStateLabel");
   const nudgeLeft = document.getElementById("nudgeLeft");
   const nudgeRight = document.getElementById("nudgeRight");
   const fireBtn = document.getElementById("fireBtn");
@@ -87,6 +89,9 @@
   let cellA = 100; // mechanical & lead shields
   let cellB = 100; // marble acceleration
   let recharging = false;
+  let shieldDeployed = false;
+  let emitterIntensity = 1.0; // exponential decay I(t) = e^(-λt)
+  const EMITTER_LAMBDA = 0.046; // reaches 0.50 around ~15s
   const MODE_STEPS = { coarse: 2.0, fine: 0.5, ratchet: 0.1 };
   const MODE_DRAG_SCALE = { coarse: 0.85, fine: 0.4, ratchet: 0.12 };
   let state = null;
@@ -1078,9 +1083,22 @@
       cellA = Math.max(cellA, 45);
       cellB = Math.max(cellB, 45);
       recharging = false;
+      emitterIntensity = 1.0;
       if (inductiveBtn) inductiveBtn.classList.remove("active");
       syncBatteryUI();
       audio.playBounce(0.6);
+    });
+  }
+
+  if (shieldBtn) {
+    shieldBtn.addEventListener("click", () => {
+      if (!shieldDeployed && cellA < 10) {
+        audio.playFail();
+        return;
+      }
+      shieldDeployed = !shieldDeployed;
+      shieldBtn.classList.toggle("active", shieldDeployed);
+      audio.playTick();
     });
   }
 
@@ -1353,6 +1371,28 @@
         if (inductiveBtn) inductiveBtn.classList.remove("active");
       }
     }
+    // Deployable lead shield consumes Cell A energy
+    if (shieldDeployed) {
+      cellA = Math.max(0, cellA - 7.5 * dt);
+      syncBatteryUI();
+      if (cellA <= 0) {
+        shieldDeployed = false;
+        if (shieldBtn) shieldBtn.classList.remove("active");
+      }
+    }
+
+    // Exponential radioactive emitter intensity decay
+    if (state && state.status === "running") {
+      emitterIntensity = Math.exp(-EMITTER_LAMBDA * state.elapsed);
+      if (radStateLabel) {
+        if (emitterIntensity >= 0.5) {
+          radStateLabel.textContent = `ACTIVE · ${(emitterIntensity * 100).toFixed(0)}%`;
+        } else {
+          radStateLabel.textContent = "SAFE · EMITTER OFF";
+        }
+      }
+    }
+
     stepPhysics(dt);
     render();
     requestAnimationFrame(loop);

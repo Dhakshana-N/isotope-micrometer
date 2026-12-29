@@ -125,7 +125,7 @@
           <span id="stageObjective" class="info-val-desc">Bounce the isotope off the deflector mirror so it reaches the detector with 45%–75% remaining integrity.</span>
         </div>
         <div class="info-cell info-timer">
-          <span class="info-label">COUNTDOWN</span>
+          <span id="radStateLabel" class="info-label">ACTIVE · HALF-LIFE</span>
           <span id="teleCountdown" class="info-val amber">45.0s</span>
         </div>
       </section>
@@ -247,6 +247,7 @@
           <div class="bat-controls">
             <button id="transferBtn" class="mode-btn" type="button" title="Transfer energy between Cell A and B">A ⇄ B</button>
             <button id="inductiveBtn" class="mode-btn" type="button" title="Inductive Recharge Rings">RECHARGE</button>
+            <button id="shieldBtn" class="mode-btn" type="button" title="Deploy Lead Shield (uses Cell A)">SHIELD</button>
             <button id="recoverBtn" class="lock-btn" type="button" title="Emergency Recovery">RECOVER</button>
           </div>
           <button id="fireBtn" class="btn btn-primary btn-lg" type="button">
