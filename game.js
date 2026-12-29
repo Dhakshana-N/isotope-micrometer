@@ -345,6 +345,13 @@
       }
     }
 
+    // Subtle gravity & rolling friction for metallic marble feel
+    const gravity = 18;
+    p.vy += gravity * dt;
+    const friction = Math.pow(0.992, dt * 60);
+    p.vx *= friction;
+    p.vy *= friction;
+
     const stepX = p.vx * speedMultiplier * dt;
     const stepY = p.vy * speedMultiplier * dt;
     const subSteps = 3;
@@ -601,14 +608,23 @@
     // Emitter
     drawEmitter(lv.emitter, selectedTarget && selectedTarget.kind === "emitter");
 
-    // Draw live calibration bridge extension at bottom of bench (Phase 7)
+    // Draw live calibration bridge extension & containment gap (Phase 7 & 8)
     if (selectedTarget) {
       const norm = (selectedTarget.ref.angle + 180) / 360;
       const bridgeLen = 80 + norm * 260;
       const bx = 60;
       const by = H - 30;
       ctx.save();
-      ctx.fillStyle = "rgba(18, 25, 34, 0.9)";
+      // Containment gap hazard zone
+      ctx.fillStyle = "rgba(255, 176, 32, 0.08)";
+      ctx.strokeStyle = "rgba(255, 176, 32, 0.45)";
+      ctx.setLineDash([4, 4]);
+      ctx.fillRect(bx, by - 8, 340, 16);
+      ctx.strokeRect(bx, by - 8, 340, 16);
+      ctx.setLineDash([]);
+
+      // Adjustable metallic bridge
+      ctx.fillStyle = "rgba(18, 25, 34, 0.94)";
       ctx.strokeStyle = "#3a4a5e";
       ctx.lineWidth = 1;
       ctx.fillRect(bx, by - 5, 340, 10);
@@ -621,26 +637,32 @@
       ctx.restore();
     }
 
-    // Active particle
+    // Active metallic isotope marble
     if (state.particle) {
       const p = state.particle;
       const color = integrityColor(p.integrity);
       ctx.save();
       const grad = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, 24 * p.integrity + 8);
       grad.addColorStop(0, color);
-      grad.addColorStop(0.4, "rgba(56, 232, 255, 0.25)");
-      grad.addColorStop(1, "rgba(56, 232, 255, 0)");
+      grad.addColorStop(0.4, "rgba(0, 229, 255, 0.28)");
+      grad.addColorStop(1, "rgba(0, 229, 255, 0)");
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(p.x, p.y, 24 * p.integrity + 8, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = "#ffffff";
+      // Metallic sphere body with specular highlight
+      const r = p.radius * (0.72 + 0.28 * p.integrity);
+      const sphereGrad = ctx.createRadialGradient(p.x - r * 0.35, p.y - r * 0.35, 1, p.x, p.y, r);
+      sphereGrad.addColorStop(0, "#ffffff");
+      sphereGrad.addColorStop(0.45, color);
+      sphereGrad.addColorStop(1, "#1a2530");
+      ctx.fillStyle = sphereGrad;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius * (0.65 + 0.35 * p.integrity), 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
       ctx.fill();
 
-      // Integrity ring around particle
+      // Integrity ring around marble
       ctx.strokeStyle = color;
       ctx.lineWidth = 2;
       ctx.beginPath();
