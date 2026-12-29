@@ -2,12 +2,12 @@ const LEVELS = [
   {
     id: 1,
     code: "I",
-    moduleLabel: "MOD-01 // CALIBRATION",
+    moduleLabel: "MOD-01 // CALIBRATION CHAMBER",
     difficulty: "STANDARD",
-    name: "Level 1 · First Calibration",
+    name: "Level 1 · Calibration Chamber",
     description:
-      "Bounce the isotope off the deflector mirror so it enters the detector with 45%–75% remaining integrity.",
-    hint: "Drag the mirror or its rotation ring (Q/E for fine angle) · Press Space to fire",
+      "Align the single adjustable bridge using the micrometer (COARSE/FINE/RATCHET) to guide the isotope marble into the glowing containment chamber within 45%–75% integrity.",
+    hint: "Step 1: Adjust the single bridge/mirror · Step 2: Lock within tolerance · Step 3: Press Space to fire into the containment chamber",
     decayRate: 0.24, // integrity lost per second
     launchSpeed: 310,
     targetMin: 0.45,
