@@ -531,7 +531,15 @@
 
   function drawGrid() {
     ctx.save();
-    ctx.strokeStyle = "rgba(50, 80, 115, 0.22)";
+    // Subtle graphite vignette
+    const bgGrad = ctx.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, W * 0.65);
+    bgGrad.addColorStop(0, "rgba(22, 30, 42, 0.45)");
+    bgGrad.addColorStop(1, "rgba(7, 10, 14, 0.72)");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Fine grid
+    ctx.strokeStyle = "rgba(82, 104, 128, 0.14)";
     ctx.lineWidth = 1;
     for (let x = 0; x <= W; x += 40) {
       ctx.beginPath();
@@ -546,10 +554,23 @@
       ctx.stroke();
     }
 
+    // Major crosshairs every 160px
+    ctx.strokeStyle = "rgba(0, 229, 255, 0.16)";
+    for (let x = 160; x < W; x += 160) {
+      for (let y = 160; y < H; y += 160) {
+        ctx.beginPath();
+        ctx.moveTo(x - 6, y);
+        ctx.lineTo(x + 6, y);
+        ctx.moveTo(x, y - 6);
+        ctx.lineTo(x, y + 6);
+        ctx.stroke();
+      }
+    }
+
     // Micrometer border ruler ticks
-    ctx.strokeStyle = "rgba(138, 160, 184, 0.35)";
+    ctx.strokeStyle = "rgba(139, 155, 176, 0.4)";
     for (let x = 20; x < W; x += 20) {
-      const len = x % 100 === 0 ? 10 : 5;
+      const len = x % 100 === 0 ? 11 : 5;
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x, len);
@@ -558,7 +579,7 @@
       ctx.stroke();
     }
     for (let y = 20; y < H; y += 20) {
-      const len = y % 100 === 0 ? 10 : 5;
+      const len = y % 100 === 0 ? 11 : 5;
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(len, y);
@@ -566,6 +587,11 @@
       ctx.lineTo(W - len, y);
       ctx.stroke();
     }
+
+    // Machined bench label watermark
+    ctx.font = "700 9.5px ui-monospace, Consolas, monospace";
+    ctx.fillStyle = "rgba(139, 155, 176, 0.35)";
+    ctx.fillText(`LAB-BENCH // STAGE ${state.level.code} // 960×560 MM`, 18, H - 16);
     ctx.restore();
   }
 
